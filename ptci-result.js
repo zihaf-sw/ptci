@@ -294,6 +294,9 @@
     if(line)lines.push(line);return lines;
   }
 
+  const landingMascot = document.querySelector('.landing-mascot');
+  if (landingMascot) { landingMascot.src = 'assets/character-main.png'; landingMascot.alt = 'FOODING CLUB 미식 탐험가 캐릭터'; }
+
   root.renderResult = renderPTCIResult;
   root.renderRoster = renderPTCIRoster;
   root.renderHomeRoster = renderPTCIHomeRoster;

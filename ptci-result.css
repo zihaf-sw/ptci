@@ -39,7 +39,8 @@
 .ptci-result .r-review { padding: 6px 10px; border-radius: 999px; background: #fff0f3; color: #bb425d; font-size: 12px; font-weight: 800; }
 .ptci-result .r-summary { max-width: 700px; font-size: 17px; font-weight: 650; line-height: 1.68; color: #4f3a56; }
 .ptci-result .r-hero img { width: 100%; max-height: 290px; object-fit: contain; filter: none; }
-.landing-mascot { filter: none !important; }
+.landing-mascot { filter: none !important; -webkit-mask-image: none; mask-image: none; }
+.landing-art:before { display: none; }
 .ptci-result .r-notice { margin-top: 16px; padding: 15px 18px; border: 1px solid #f2d5dd; border-radius: 16px; background: #fff1f5; color: #803849; font-size: 14px; line-height: 1.55; }
 .ptci-result .r-panel { margin-top: 18px; padding: 26px 30px; border-radius: 28px; }
 .ptci-result .r-panel h2 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.025em; }
