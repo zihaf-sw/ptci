@@ -11,19 +11,20 @@ import re
 from urllib.parse import parse_qs, urlsplit
 from xml.sax.saxutils import escape
 import zlib
+from PIL import Image as PILImage
 
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate
+from reportlab.platypus import Image as ReportImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
 ROOT = Path(__file__).resolve().parent.parent
 source = (ROOT / "ptci-data.js").read_text(encoding="utf-8")
 catalog = json.JSONDecoder().raw_decode(source.split("globalThis.PTCI_DATA=", 1)[1])[0]
-TYPES = {item["code"]: item["name"] for item in catalog["types"]}
+TYPES = {item["code"]: item for item in catalog["types"]}
 FONT = "PTCI-Korean"
 pdfmetrics.registerFont(TTFont(FONT, str(ROOT / "assets/card-font/ptci-ko.ttf")))
 MAX_DOCUMENT = 64000
@@ -39,16 +40,60 @@ STYLES = {
         ("note", 9, 14, "#706375", 0, 5),
     )
 }
+FOOD_CAPTION = ParagraphStyle("food-caption", parent=STYLES["p"], fontSize=10, leading=14,
+                              textColor=HexColor("#35123f"), spaceBefore=4, spaceAfter=1)
+
+
+def food_grid(foods, image_buffers):
+    tiles = []
+    for food in foods:
+        with PILImage.open(ROOT / food["src"]) as original:
+            image = original.convert("RGB")
+            if food.get("sheet"):
+                left, top = food.get("position", "0% 0%").split()
+                half_w, half_h = image.width // 2, image.height // 2
+                x = half_w if left == "100%" else 0
+                y = half_h if top == "100%" else 0
+                image = image.crop((x, y, x + half_w, y + half_h))
+            buffer = BytesIO()
+            image.save(buffer, format="JPEG", quality=90)
+        buffer.seek(0)
+        image_buffers.append(buffer)
+        picture = ReportImage(buffer, width=212, height=212)
+        caption = Paragraph(escape(food["name"]), FOOD_CAPTION)
+        tile = Table([[picture], [caption]], colWidths=[230])
+        tile.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), HexColor("#f8f0fb")),
+            ("BOX", (0, 0), (-1, -1), 0.8, HexColor("#e9dcef")),
+            ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ("TOPPADDING", (0, 0), (-1, 0), 8), ("BOTTOMPADDING", (0, 0), (-1, 0), 2),
+            ("TOPPADDING", (0, 1), (-1, 1), 3), ("BOTTOMPADDING", (0, 1), (-1, 1), 8),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        tiles.append(tile)
+    grid = Table([tiles[:2], tiles[2:]], colWidths=[250, 250], hAlign="LEFT")
+    grid.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+    ]))
+    return grid
 
 
 def make_pdf(code, blocks):
     output = BytesIO()
-    title = f"{code} · {TYPES[code]}"
+    profile = TYPES[code]
+    title = f"{code} · {profile['name']}"
     doc = SimpleDocTemplate(output, pagesize=A4, leftMargin=48, rightMargin=48,
                             topMargin=58, bottomMargin=50, title=title, author="FOODING CLUB")
     story = [Paragraph(title, STYLES["title"])]
+    image_buffers = []
     for kind, text in blocks:
         story.append(Paragraph(escape(text), STYLES[kind]))
+        if text == "유형별 메뉴 예시입니다. 실제 선호나 섭취 적합성을 보장하지는 않습니다.":
+            story.append(Spacer(1, 4))
+            story.append(food_grid(profile["foods"], image_buffers))
+            story.append(Spacer(1, 8))
 
     def decorate(canvas, document):
         canvas.saveState()

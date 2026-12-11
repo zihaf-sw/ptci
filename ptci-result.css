@@ -142,4 +142,7 @@
   body:has(.r-print-document) > :not(.r-print-document) { display: none !important; }
   .r-print-document { display: block; color: #24172a; font: 11pt/1.55 sans-serif; }
   .r-print-document h2, .r-print-document h3 { break-after: avoid; }
+  .r-print-document .r-food-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .r-print-document .r-food-photo { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .r-print-document .r-food { break-inside: avoid; }
 }

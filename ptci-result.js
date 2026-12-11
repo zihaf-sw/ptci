@@ -94,7 +94,7 @@
     }
     function read(element) {
       // Read collapsed evidence too, and keep the visual order of the result screen.
-      if (element.matches('summary, button:not(.r-other), [role="tablist"], .r-food-photo, img')) return;
+      if (element.matches('summary, button:not(.r-other), [role="tablist"], .r-food, .r-food-photo, img')) return;
       if (element.matches('.r-interpret-body')) {
         add('h3', '이런 사람이야'); add('p', type.person);
         add('h3', '메뉴 앞에서'); add('p', type.front);
@@ -172,7 +172,7 @@
   function printResult(view, type) {
     const blocks = reportBlocks(view, type);
     const paper = document.createElement('article');
-    paper.className = 'r-print-document';
+    paper.className = 'r-print-document ptci-result';
     const title = document.createElement('h1');
     title.textContent = type.code + ' · ' + type.name;
     paper.append(title);
@@ -180,6 +180,10 @@
       const line = document.createElement(kind === 'note' ? 'p' : kind);
       line.textContent = text;
       paper.append(line);
+      if (kind === 'h2' && text === '어울릴 만한 한 접시') {
+        const grid = view.querySelector('.r-food-grid')?.cloneNode(true);
+        if (grid) paper.append(grid);
+      }
     }
     document.querySelector('.r-print-document')?.remove();
     document.body.append(paper);
@@ -197,7 +201,7 @@
     const intro = preview ? type.summary : result.summary;
     const resultView = document.getElementById('resultView');
     const localFile = location.protocol === 'file:';
-    const cardId = preview ? type.code : [type.code, ...result.axes.map(axis => axis.percent)].join('-');
+    const cardId = preview ? type.code : [type.code, ...result.axes.map(axis => axis.percent), ...result.axes.map(axis => axis.mean.toFixed(2))].join('-');
     const cardUrl = `/cards/${cardId}.png`;
     const saveControl = localFile
       ? '<button type="button" class="r-action primary" id="rSaveCard">결과 카드 저장</button>'
@@ -273,20 +277,37 @@
     catch (_) { window.prompt('아래 내용을 복사해 주세요.',text); }
   }
   async function saveResultCard(result, type) {
-    const canvas = document.createElement('canvas');canvas.width=900;canvas.height=1120;
+    const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 1360;
     const context = canvas.getContext('2d');
     const palette = typePalette(type);
-    const fill = context.createLinearGradient(0,0,900,1120);fill.addColorStop(0,'#fff');fill.addColorStop(1,palette.wash);context.fillStyle=fill;context.fillRect(0,0,900,1120);
-    context.fillStyle='#35123f';context.textAlign='center';context.font='900 44px sans-serif';context.fillText('FOODING CLUB',450,88);
-    const image = new Image();image.src=type.characterSrc;await image.decode();
-    const scale = Math.min(340/image.width,340/image.height);context.drawImage(image,450-image.width*scale/2,140,image.width*scale,image.height*scale);
-    context.fillStyle=palette.accent;context.font='900 54px sans-serif';context.fillText(type.code,450,565);
-    context.fillStyle='#35123f';context.font='900 42px sans-serif';context.fillText(type.name,450,630);
-    context.font='23px sans-serif';const lines=wrapCanvasText(context,type.summary,750);lines.slice(0,3).forEach((line,index)=>context.fillText(line,450,690+index*33));
-    if (!result.preview) result.axes.forEach((axis,index)=>{const y=835+index*55;context.textAlign='left';context.font='bold 24px sans-serif';context.fillText(`${axis.name} ${axis.letter}`,160,y);context.textAlign='right';context.fillText(`${axis.percent}%`,740,y);});
-    else {context.textAlign='center';context.font='22px sans-serif';context.fillText('유형 안내 예시 · 실제 점수는 검사 후 표시',450,870);}
-    context.textAlign='center';context.fillStyle='#806d86';context.font='18px sans-serif';context.fillText('PTCI · 음식 취향 결과',450,1070);
-    canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`PTCI_${type.code}_결과.png`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png');
+    const fill = context.createLinearGradient(0, 0, 900, 1360); fill.addColorStop(0, '#fff'); fill.addColorStop(1, palette.wash);
+    context.fillStyle = fill; context.fillRect(0, 0, 900, 1360);
+    context.textAlign = 'center'; context.fillStyle = '#35123f'; context.font = '900 42px sans-serif'; context.fillText('FOODING CLUB', 450, 62);
+    const image = new Image(); image.src = type.characterSrc; await image.decode();
+    const scale = Math.min(280 / image.width, 280 / image.height); context.drawImage(image, 450 - image.width * scale / 2, 90, image.width * scale, image.height * scale);
+    context.fillStyle = palette.accent; context.font = '900 48px sans-serif'; context.fillText(type.code, 450, 414);
+    context.fillStyle = '#35123f'; context.font = '900 38px sans-serif'; context.fillText(type.name, 450, 466);
+    context.font = '21px sans-serif'; const lines = wrapCanvasText(context, type.summary, 750); lines.slice(0, 3).forEach((line, index) => context.fillText(line, 450, 510 + index * 28));
+    if (result.preview) {
+      context.font = '20px sans-serif'; context.fillText('유형 안내 예시 · 실제 점수는 검사 후 표시', 450, 620);
+    } else {
+      result.axes.forEach((axis, index) => {
+        const y = 635 + index * 150;
+        const chosen = axis.letter === axis.high ? axis.highName : axis.lowName;
+        context.textAlign = 'left'; context.fillStyle = '#35123f'; context.font = '900 25px sans-serif'; context.fillText(`${axis.name} ${axis.letter}`, 78, y + 22);
+        context.fillStyle = '#806d86'; context.font = '600 19px sans-serif'; context.fillText(`${chosen} · 평균 ${axis.mean.toFixed(2)}/5`, 78, y + 51);
+        const left = 285, right = 645, trackY = y + 43, markerX = left + ((axis.mean - 1) / 4) * (right - left);
+        context.lineCap = 'round'; context.lineWidth = 18; context.strokeStyle = '#eadcf0'; context.beginPath(); context.moveTo(left, trackY); context.lineTo(right, trackY); context.stroke();
+        context.lineCap = 'butt'; context.lineWidth = 4; context.strokeStyle = '#c7afd4'; context.beginPath(); context.moveTo((left + right) / 2, trackY - 20); context.lineTo((left + right) / 2, trackY + 20); context.stroke();
+        context.fillStyle = palette.accent; context.beginPath(); context.arc(markerX, trackY, 14, 0, Math.PI * 2); context.fill();
+        context.strokeStyle = '#fff'; context.lineWidth = 5; context.stroke();
+        context.fillStyle = palette.wash; context.beginPath(); context.roundRect(690, y + 10, 138, 66, 22); context.fill();
+        context.textAlign = 'center'; context.fillStyle = palette.accent; context.font = '900 29px sans-serif'; context.fillText(`${axis.percent}%`, 759, y + 53);
+        if (index < result.axes.length - 1) { context.strokeStyle = '#e6d9ec'; context.lineWidth = 2; context.beginPath(); context.moveTo(75, y + 112); context.lineTo(830, y + 112); context.stroke(); }
+      });
+    }
+    context.textAlign = 'center'; context.fillStyle = '#806d86'; context.font = '17px sans-serif'; context.fillText('PTCI · 음식 취향 결과', 450, 1325);
+    canvas.toBlob(blob => { if (!blob) return; const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `PTCI_${type.code}_결과.png`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, 'image/png');
   }
   function wrapCanvasText(context, value, maxWidth) {
     const lines=[];let line='';

@@ -18,7 +18,7 @@
       "includeFiles": "{ptci-data.js,assets/[0-9]*.png,assets/character-*.png,assets/card-font/*}"
     },
     "api/result-report.py": {
-      "includeFiles": "{ptci-data.js,assets/card-font/*}"
+      "includeFiles": "{ptci-data.js,assets/food-*.jpg,assets/card-font/*}"
     }
   }
 }
