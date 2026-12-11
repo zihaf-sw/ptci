@@ -335,7 +335,23 @@
     const url = location.protocol.startsWith('http') ? new URL(location.href) : null;
     if (url) { url.search = ''; url.hash = ''; url.searchParams.set('type',type.code); }
     const text = `FOODING CLUB PTCI · ${type.name} (${type.code})\n${type.summary}${url ? '\n'+url : ''}`;
-    if (navigator.share && url) { try { await navigator.share({title:`PTCI ${type.name}`,text:type.summary,url:String(url)});return; } catch (error) { if (error.name === 'AbortError') return; } }
+    if (navigator.share && url) {
+      try {
+        const probe = new File([''], 'PTCI-share.jpg', { type: 'image/jpeg' });
+        if (navigator.canShare?.({ files: [probe] })) {
+          const imageResponse = await fetch('/assets/fooding-club-kakao-preview.jpg');
+          if (imageResponse.ok) {
+            const image = new File([await imageResponse.blob()], 'FOODING_CLUB_PTCI.jpg', { type: 'image/jpeg' });
+            try {
+              await navigator.share({ files: [image], title: `PTCI ${type.name}`, text: `${type.summary}\n${url}`, url: String(url) });
+              return;
+            } catch (error) { if (error.name === 'AbortError') return; }
+          }
+        }
+      } catch (_) { /* Fall back to sharing the result link if image sharing is unavailable. */ }
+      try { await navigator.share({ title: `PTCI ${type.name}`, text: type.summary, url: String(url) }); return; }
+      catch (error) { if (error.name === 'AbortError') return; }
+    }
     try { await navigator.clipboard.writeText(text); alert('유형 설명과 링크를 복사했어요.'); }
     catch (_) { window.prompt('아래 내용을 복사해 주세요.',text); }
   }
