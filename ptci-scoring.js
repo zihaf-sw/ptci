@@ -58,13 +58,16 @@
 
     const axes = data.axes.map((definition, index) => {
       const values = answers.slice(definition.start - 1, definition.end);
-      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+      const facetDefinitions = data.facets.filter(facet => facet.axis === index);
+      const mean = index === 0 && facetDefinitions.length
+        ? facetDefinitions.reduce((sum, facet) => sum + facet.items.reduce((facetSum, id) => facetSum + answers[id - 1], 0) / facet.items.length, 0) / facetDefinitions.length
+        : values.reduce((sum, value) => sum + value, 0) / values.length;
       const distance = Math.abs(mean - 3);
       const letter = mean > 3 ? definition.high : definition.low;
       return {
         ...definition, index, mean, distance, letter,
-        percent: Math.round(50 + distance * 25),
-        near: distance <= 0.25,
+        percent: Math.round(distance / 2 * 100),
+        near: distance <= 0.2,
         keywords: [], counterKeywords: [], splitFacets: [],
       };
     });

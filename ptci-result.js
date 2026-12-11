@@ -10,8 +10,21 @@
   const fitLabels = ['유형 전체', '탐험', '조합', '식감', '향'];
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-  function typeColor(type) {
-    return TYPES.find(item => item[1] === type.name)?.[3] || '#8b47b6';
+  // Use four consistent color families based on exploration × combination.
+  const typePalettes = {
+    CL: { accent: '#7b3fb0', light: '#a86bd1', wash: '#f3e7fb' }, // purple
+    CM: { accent: '#31845d', light: '#62ad82', wash: '#e7f5ec' }, // green
+    FL: { accent: '#3474c5', light: '#6799df', wash: '#e8f0fc' }, // blue
+    FM: { accent: '#c58a16', light: '#e4b743', wash: '#fbf3dd' }, // yellow
+  };
+  function typePalette(type) { return typePalettes[type.code.slice(0, 2)] || typePalettes.CL; }
+  function typeColor(type) { return typePalette(type).accent; }
+  const paletteOrder = { FL: 0, CM: 1, CL: 2, FM: 3 };
+  function orderedByPalette(types) {
+    return [...types].sort((a, b) => (paletteOrder[a.code.slice(0, 2)] ?? 99) - (paletteOrder[b.code.slice(0, 2)] ?? 99));
+  }
+  function typeLegend() {
+    return `<div class="r-type-legend" aria-label="유형 색상 안내">${[['FL','파랑'],['CM','초록'],['CL','보라'],['FM','노랑']].map(([code,color]) => `<span><i style="background:${typePalettes[code].accent}"></i>${code} · ${color}</span>`).join('')}</div>`;
   }
 
   function itemSummary(item) { return `${item.id}번 ${item.score}점`; }
@@ -45,7 +58,7 @@
     }).join('')}</div></section>`;
   }
   function otherTypeCard(type, kind, note) {
-    return `<button type="button" class="r-other" data-preview-code="${type.code}"><img src="${type.characterSrc}" alt=""><span><span class="kind">${kind} · ${type.code}</span><strong>${escapeHtml(type.name)}</strong><p>${escapeHtml(note)}</p></span></button>`;
+    return `<button type="button" class="r-other" data-preview-code="${type.code}" style="--card-accent:${typeColor(type)}"><img src="${type.characterSrc}" alt=""><span><span class="kind">${kind} · ${type.code}</span><strong>${escapeHtml(type.name)}</strong><p>${escapeHtml(note)}</p></span></button>`;
   }
   function otherPanel(result, type) {
     const nearest = result.preview ? data.types.find(candidate => candidate.code === [...type.code].map((letter, index) => index === 3 ? opposites[letter] : letter).join('')) : result.nearNeighbor || result.neighbor;
@@ -54,18 +67,24 @@
     const neighborNote = near ? `${result.nearAxis.name} 점수가 기준선 가까이라 함께 읽어 볼 수 있습니다.` : '한 글자만 다른 유형입니다. 비슷한 점과 다른 점을 비교해 보세요.';
     return `<section class="r-panel"><h2>다른 유형</h2><p class="r-sub">한 글자 차이 유형을 먼저, 정반대 유형을 다음에 보여 줍니다.</p><div class="r-other-grid">${otherTypeCard(nearest, '한 글자 차이', neighborNote)}${otherTypeCard(opposite, '정반대로 먹는 유형', '네 글자의 방향이 모두 반대입니다. 궁합을 뜻하지 않습니다.')}</div>${state.actualResult && result.preview ? '<button type="button" class="r-roster-back" id="rBackToMine">나의 실제 결과로 돌아가기</button>' : ''}</section>`;
   }
-  function loadFit(result) {
+  function loadFitData(result) {
     try {
       const saved = JSON.parse(localStorage.getItem(fitKey));
-      return saved?.answers === result.answers.join('') && Array.isArray(saved.scores) ? saved.scores : Array(5).fill(null);
-    } catch (_) { return Array(5).fill(null); }
+      return saved?.answers === result.answers.join('') ? saved : { scores: Array(5).fill(null), demographics: {} };
+    } catch (_) { return { scores: Array(5).fill(null), demographics: {} }; }
   }
-  function saveFit(result, scores) {
-    try { localStorage.setItem(fitKey, JSON.stringify({ answers: result.answers.join(''), scores })); } catch (_) { /* Optional local feedback. */ }
+  function loadFit(result) { return loadFitData(result).scores; }
+  function saveFit(result, scores, demographics = loadFitData(result).demographics) {
+    try { localStorage.setItem(fitKey, JSON.stringify({ answers: result.answers.join(''), scores, demographics })); } catch (_) { /* Optional local feedback. */ }
+  }
+  function readDemographics(container) {
+    return Object.fromEntries([...container.querySelectorAll('[data-demographic]')].map(input => [input.dataset.demographic, input.value.trim()]));
   }
   function fitPanel(result) {
-    const scores = loadFit(result);
-    return `<section class="r-panel"><h2>이 결과가 나와 얼마나 맞나요?</h2><p class="r-sub">채점에는 사용하지 않습니다. 선택한 값은 현재 기기에만 저장됩니다.</p>${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rExportCsv">응답과 체감 일치도 CSV 저장</button></section>`;
+    const saved = loadFitData(result);
+    const scores = saved.scores;
+    const demographics = saved.demographics || {};
+    return `<section class="r-panel"><h2>결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 맞는지 평가하고, 파일럿 분석을 위해 성별·나이·지역을 적어 주세요. 주소나 연락처는 받지 않습니다. 응답은 현재 기기에 저장되며 CSV로 내려받을 수 있습니다.</p><div class="r-demographics"><label>성별<select data-demographic="gender"><option value="">선택</option><option ${demographics.gender === '여성' ? 'selected' : ''}>여성</option><option ${demographics.gender === '남성' ? 'selected' : ''}>남성</option><option ${demographics.gender === '기타' ? 'selected' : ''}>기타</option><option ${demographics.gender === '응답 원치 않음' ? 'selected' : ''}>응답 원치 않음</option></select></label><label>나이<input data-demographic="age" type="number" min="1" max="120" inputmode="numeric" value="${escapeHtml(demographics.age || '')}" placeholder="만 나이"></label><label>지역 (시·구)<input data-demographic="region" type="text" maxlength="40" value="${escapeHtml(demographics.region || '')}" placeholder="예: 서울시 성동구"></label></div>${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rExportCsv">응답과 만족도 CSV 저장</button></section>`;
   }
   function reportBlocks(view, type) {
     const blocks = [];
@@ -183,7 +202,8 @@
     const saveControl = localFile
       ? '<button type="button" class="r-action primary" id="rSaveCard">결과 카드 저장</button>'
       : `<a class="r-action primary" id="rSaveCard" href="${cardUrl}" download="PTCI_${type.code}.png">결과 카드 저장</a>`;
-    resultView.innerHTML = `<div class="ptci-result"><section class="r-hero"><div><div class="r-eyebrow">${preview ? '16유형 안내 · 대표 예시' : '나의 유형 결과 · 65문항 응답 기준'}</div><div class="r-code-row"><span class="r-code">${type.code}</span><h1>${escapeHtml(type.name)}</h1>${type.underReview ? '<span class="r-review">이름 검토 중</span>' : ''}</div><div class="r-summary">${escapeHtml(intro)}</div></div><img src="${type.characterSrc}" alt="${escapeHtml(type.name)} 캐릭터"></section>${preview ? '<div class="r-notice">유형 설명을 미리 보는 화면입니다. 퍼센트와 나만의 설명은 65문항에 응답한 뒤 계산됩니다.</div>' : ''}${result.notice ? `<div class="r-notice">${escapeHtml(result.notice)}</div>` : ''}${preview ? '' : `<section class="r-panel"><h2>나의 미식 성향 분석</h2><p class="r-sub">글자는 방향, 퍼센트는 기준점에서 기운 정도입니다. 유형에 맞을 확률은 아닙니다. 가장 높은 축이 다음 축보다 10%포인트 이상 높을 때만 대표 축으로 표시합니다.</p>${result.axes.map(axisRow).join('')}</section>${keywordPanel(result)}${descriptionPanel(result)}`}<section class="r-panel"><h2>유형 해석</h2><div class="r-interpret"><div class="r-tabs" role="tablist" aria-label="유형 해석"><button type="button" class="r-tab" role="tab" aria-selected="true" data-tab="person">이런 사람이야</button><button type="button" class="r-tab" role="tab" aria-selected="false" data-tab="front">메뉴 앞에서</button></div><div class="r-interpret-body" role="tabpanel">${escapeHtml(type.person)}</div></div></section>${foodPanel(type)}${otherPanel(result,type)}${preview ? '' : fitPanel(result)}<div class="r-actions">${saveControl}<form class="r-report-form" method="post" action="/reports/PTCI_${type.code}.pdf"><input type="hidden" name="report"><button class="r-action" type="submit">전체 결과 PDF 저장</button></form><button type="button" class="r-action" id="rShare">공유하기</button><button type="button" class="r-action" id="rAllTypes">다른 유형 보기</button></div>${localFile ? '' : `<p id="rSaveHelp" hidden>다운로드가 막히면 <a href="${cardUrl}?view=1" target="_blank" rel="noopener">카드 이미지 열기</a>를 누른 뒤 이미지를 길게 눌러 저장하세요.</p>`}<p class="r-report-help" hidden>${localFile ? '' : '<button type="button" class="r-retry-report">PDF 다시 받기</button> · '}<button type="button" class="r-print-report">전체 결과 인쇄</button></p><div class="r-footer">${localFile ? '' : 'PDF 저장을 누르면 이 화면의 설명을 서버에서 파일로 변환합니다.<br>'}FOODING CLUB · PTCI RESULT</div></div>`;
+    const palette = typePalette(type);
+    resultView.innerHTML = `<div class="ptci-result" style="--type-accent:${palette.accent};--type-light:${palette.light};--type-wash:${palette.wash}"><section class="r-hero"><div><div class="r-eyebrow">${preview ? '16유형 안내 · 대표 예시' : '나의 유형 결과 · 65문항 응답 기준'}</div><div class="r-code-row"><span class="r-code">${type.code}</span><h1>${escapeHtml(type.name)}</h1>${type.underReview ? '<span class="r-review">이름 검토 중</span>' : ''}</div><div class="r-summary">${escapeHtml(intro)}</div></div><img src="${type.characterSrc}" alt="${escapeHtml(type.name)} 캐릭터"></section>${preview ? '<div class="r-notice">유형 설명을 미리 보는 화면입니다. 퍼센트와 나만의 설명은 65문항에 응답한 뒤 계산됩니다.</div>' : ''}${result.notice ? `<div class="r-notice">${escapeHtml(result.notice)}</div>` : ''}${preview ? '' : `<section class="r-panel"><h2>나의 미식 성향 분석</h2><p class="r-sub">글자는 방향, 퍼센트는 기준점에서 기운 정도입니다. 유형에 맞을 확률은 아닙니다. 가장 높은 축이 다음 축보다 10%포인트 이상 높을 때만 대표 축으로 표시합니다.</p>${result.axes.map(axisRow).join('')}</section>${keywordPanel(result)}${descriptionPanel(result)}`}<section class="r-panel"><h2>유형 해석</h2><div class="r-interpret"><div class="r-tabs" role="tablist" aria-label="유형 해석"><button type="button" class="r-tab" role="tab" aria-selected="true" data-tab="person">이런 사람이야</button><button type="button" class="r-tab" role="tab" aria-selected="false" data-tab="front">메뉴 앞에서</button></div><div class="r-interpret-body" role="tabpanel">${escapeHtml(type.person)}</div></div></section>${foodPanel(type)}${otherPanel(result,type)}${preview ? '' : fitPanel(result)}<div class="r-actions">${saveControl}<form class="r-report-form" method="post" action="/reports/PTCI_${type.code}.pdf"><input type="hidden" name="report"><button class="r-action" type="submit">전체 결과 PDF 저장</button></form><button type="button" class="r-action" id="rShare">공유하기</button><button type="button" class="r-action" id="rAllTypes">다른 유형 보기</button></div>${localFile ? '' : `<p id="rSaveHelp" hidden>다운로드가 막히면 <a href="${cardUrl}?view=1" target="_blank" rel="noopener">카드 이미지 열기</a>를 누른 뒤 이미지를 길게 눌러 저장하세요.</p>`}<p class="r-report-help" hidden>${localFile ? '' : '<button type="button" class="r-retry-report">PDF 다시 받기</button> · '}<button type="button" class="r-print-report">전체 결과 인쇄</button></p><div class="r-footer">${localFile ? '' : 'PDF 저장을 누르면 이 화면의 설명을 서버에서 파일로 변환합니다.<br>'}FOODING CLUB · PTCI RESULT</div></div>`;
     document.title = `PTCI ${type.code} ${type.name} 결과`;
     resultView.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {
       resultView.querySelectorAll('[data-tab]').forEach(other => other.setAttribute('aria-selected', String(other === button)));
@@ -197,7 +217,18 @@
       saveFit(result, scores);
       resultView.querySelectorAll(`[data-fit="${button.dataset.fit}"]`).forEach(other => other.setAttribute('aria-pressed', String(other === button)));
     }));
-    resultView.querySelector('#rExportCsv')?.addEventListener('click', () => exportResultCsv(result));
+    resultView.querySelectorAll('[data-demographic]').forEach(input => {
+      const saveDemographics = () => saveFit(result, loadFit(result), readDemographics(resultView));
+      input.addEventListener('input', saveDemographics);
+      input.addEventListener('change', saveDemographics);
+    });
+    resultView.querySelector('#rExportCsv')?.addEventListener('click', () => {
+      const values = readDemographics(resultView);
+      if (!values.gender || !values.age || !values.region) { alert('성별, 나이, 지역을 입력한 뒤 CSV를 저장해 주세요. 성별은 “응답 원치 않음”을 선택할 수 있습니다.'); return; }
+      const age = Number(values.age);
+      if (!Number.isInteger(age) || age < 1 || age > 120) { alert('나이는 1~120 사이의 정수로 입력해 주세요.'); return; }
+      exportResultCsv(result);
+    });
     resultView.querySelector('#rSaveCard').addEventListener('click', () => {
       if (localFile) return saveResultCard(result, type);
       resultView.querySelector('#rSaveHelp').hidden = false;
@@ -216,18 +247,19 @@
   }
   function renderPTCIRoster() {
     const roster = document.getElementById('roster');
-    roster.innerHTML = data.types.map(type => `<button type="button" class="roster-card" data-code="${type.code}"><img src="${type.characterSrc}" alt=""><span class="id">${type.code}</span><b>${escapeHtml(type.name)}</b></button>`).join('');
+    roster.innerHTML = typeLegend() + orderedByPalette(data.types).map(type => `<button type="button" class="roster-card" data-code="${type.code}" style="--card-accent:${typeColor(type)}"><img src="${type.characterSrc}" alt=""><span class="id">${type.code}</span><b>${escapeHtml(type.name)}</b></button>`).join('');
     roster.querySelectorAll('[data-code]').forEach(button => button.addEventListener('click', () => openPTCIType(button.dataset.code)));
   }
   function renderPTCIHomeRoster() {
     const home = document.getElementById('homeRoster');
-    home.innerHTML = data.types.map(type => `<button type="button" class="mini-card" data-code="${type.code}" aria-label="${escapeHtml(type.name)} 유형 보기"><span class="code-pill" style="background:${typeColor(type)}">${type.code}</span><img loading="lazy" src="${type.characterSrc}" alt=""><strong>${escapeHtml(type.name)}</strong></button>`).join('');
+    home.innerHTML = typeLegend() + orderedByPalette(data.types).map(type => `<button type="button" class="mini-card" data-code="${type.code}" style="--card-accent:${typeColor(type)}" aria-label="${escapeHtml(type.name)} 유형 보기"><span class="code-pill" style="background:${typeColor(type)}">${type.code}</span><img loading="lazy" src="${type.characterSrc}" alt=""><strong>${escapeHtml(type.name)}</strong></button>`).join('');
     home.querySelectorAll('[data-code]').forEach(button => button.addEventListener('click', () => openPTCIType(button.dataset.code)));
   }
   function exportResultCsv(result) {
     const scores = loadFit(result);
-    const headers = ['respondent_timestamp','type_code',...QUESTIONS.map(item => `Q${item.id}`),'fit-type','fit-explore','fit-combine','fit-texture','fit-aroma'];
-    const values = [new Date().toISOString(),result.code,...result.answers,...scores];
+    const demographics = loadFitData(result).demographics || {};
+    const headers = ['respondent_timestamp','type_code','gender','age','region',...QUESTIONS.map(item => `Q${item.id}`),'fit-type','fit-explore','fit-combine','fit-texture','fit-aroma'];
+    const values = [new Date().toISOString(),result.code,demographics.gender,demographics.age,demographics.region,...result.answers,...scores];
     const csv = '\ufeff' + [headers,values].map(row => row.map(value => `"${String(value ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
     const link = document.createElement('a');link.href=url;link.download=`FOODING_CLUB_PTCI_${Date.now()}.csv`;link.click();setTimeout(() => URL.revokeObjectURL(url),1000);
@@ -243,11 +275,12 @@
   async function saveResultCard(result, type) {
     const canvas = document.createElement('canvas');canvas.width=900;canvas.height=1120;
     const context = canvas.getContext('2d');
-    const fill = context.createLinearGradient(0,0,900,1120);fill.addColorStop(0,'#fff');fill.addColorStop(1,'#eedaf7');context.fillStyle=fill;context.fillRect(0,0,900,1120);
+    const palette = typePalette(type);
+    const fill = context.createLinearGradient(0,0,900,1120);fill.addColorStop(0,'#fff');fill.addColorStop(1,palette.wash);context.fillStyle=fill;context.fillRect(0,0,900,1120);
     context.fillStyle='#35123f';context.textAlign='center';context.font='900 44px sans-serif';context.fillText('FOODING CLUB',450,88);
     const image = new Image();image.src=type.characterSrc;await image.decode();
     const scale = Math.min(340/image.width,340/image.height);context.drawImage(image,450-image.width*scale/2,140,image.width*scale,image.height*scale);
-    context.fillStyle='#70248f';context.font='900 54px sans-serif';context.fillText(type.code,450,565);
+    context.fillStyle=palette.accent;context.font='900 54px sans-serif';context.fillText(type.code,450,565);
     context.fillStyle='#35123f';context.font='900 42px sans-serif';context.fillText(type.name,450,630);
     context.font='23px sans-serif';const lines=wrapCanvasText(context,type.summary,750);lines.slice(0,3).forEach((line,index)=>context.fillText(line,450,690+index*33));
     if (!result.preview) result.axes.forEach((axis,index)=>{const y=835+index*55;context.textAlign='left';context.font='bold 24px sans-serif';context.fillText(`${axis.name} ${axis.letter}`,160,y);context.textAlign='right';context.fillText(`${axis.percent}%`,740,y);});
