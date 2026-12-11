@@ -134,6 +134,9 @@
 .ptci-result .r-report-form { display: grid; margin: 0; }
 .ptci-result .r-report-help { text-align: center; font-size: 14px; }
 .ptci-result .r-print-report, .ptci-result .r-retry-report { color: var(--r-purple); border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
+.ptci-result .r-data-status { margin: 0 0 14px; padding: 10px 13px; border-radius: 12px; background: #f6eff9; color: #654777; font-size: 13px; }
+.ptci-result #rSubmitFeedback { margin: 8px 10px 0 0; }
+.ptci-result #rSubmitFeedback:disabled { opacity: .58; cursor: not-allowed; }
 .r-print-document { display: none; }
 @media (max-width: 700px) {
   .ptci-result .r-actions { grid-template-columns: 1fr; }

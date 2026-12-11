@@ -6,9 +6,9 @@
   const scoring = root.PTCI_SCORING;
   const byCode = Object.fromEntries(data.types.map(type => [type.code, type]));
   const opposites = { C: 'F', F: 'C', L: 'M', M: 'L', T: 'S', S: 'T', B: 'G', G: 'B' };
-  const fitKey = 'fooding_ptci_fit_v2';
   const fitLabels = ['유형 전체', '탐험', '조합', '식감', '향'];
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  function fitStorageKey(result) { return 'fooding_ptci_fit_v3_' + (result.responseId || 'unlinked'); }
 
   // Use four consistent color families based on exploration × combination.
   const typePalettes = {
@@ -69,13 +69,13 @@
   }
   function loadFitData(result) {
     try {
-      const saved = JSON.parse(localStorage.getItem(fitKey));
+      const saved = JSON.parse(localStorage.getItem(fitStorageKey(result)));
       return saved?.answers === result.answers.join('') ? saved : { scores: Array(5).fill(null), demographics: {} };
     } catch (_) { return { scores: Array(5).fill(null), demographics: {} }; }
   }
   function loadFit(result) { return loadFitData(result).scores; }
   function saveFit(result, scores, demographics = loadFitData(result).demographics) {
-    try { localStorage.setItem(fitKey, JSON.stringify({ answers: result.answers.join(''), scores, demographics })); } catch (_) { /* Optional local feedback. */ }
+    try { localStorage.setItem(fitStorageKey(result), JSON.stringify({ answers: result.answers.join(''), scores, demographics, feedbackSubmitted: loadFitData(result).feedbackSubmitted === true })); } catch (_) { /* Optional local feedback. */ }
   }
   function readDemographics(container) {
     return Object.fromEntries([...container.querySelectorAll('[data-demographic]')].map(input => [input.dataset.demographic, input.value.trim()]));
@@ -84,7 +84,10 @@
     const saved = loadFitData(result);
     const scores = saved.scores;
     const demographics = saved.demographics || {};
-    return `<section class="r-panel"><h2>결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 맞는지 평가하고, 파일럿 분석을 위해 성별·나이·지역을 적어 주세요. 주소나 연락처는 받지 않습니다. 응답은 현재 기기에 저장되며 CSV로 내려받을 수 있습니다.</p><div class="r-demographics"><label>성별<select data-demographic="gender"><option value="">선택</option><option ${demographics.gender === '여성' ? 'selected' : ''}>여성</option><option ${demographics.gender === '남성' ? 'selected' : ''}>남성</option><option ${demographics.gender === '기타' ? 'selected' : ''}>기타</option><option ${demographics.gender === '응답 원치 않음' ? 'selected' : ''}>응답 원치 않음</option></select></label><label>나이<input data-demographic="age" type="number" min="1" max="120" inputmode="numeric" value="${escapeHtml(demographics.age || '')}" placeholder="만 나이"></label><label>지역 (시·구)<input data-demographic="region" type="text" maxlength="40" value="${escapeHtml(demographics.region || '')}" placeholder="예: 서울시 성동구"></label></div>${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rExportCsv">응답과 만족도 CSV 저장</button></section>`;
+    const context = root.PTCI_PILOT_CONTEXT;
+    const statusText = { saving: '검사 응답을 서버에 저장하고 있습니다…', saved: '검사 응답이 서버에 저장되었습니다.', failed: '검사 응답 저장에 실패했습니다. 인터넷 연결을 확인하고 다시 검사해 주세요.', 'not-consented': '분석 저장에 동의하지 않아 서버에는 저장되지 않았습니다.' }[context?.status] || '검사 응답은 분석 참여에 동의한 경우에만 서버에 저장됩니다.';
+    const feedbackDone = saved.feedbackSubmitted === true;
+    return `<section class="r-panel"><h2>결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 맞는지 평가하고, 파일럿 분석을 위해 성별·나이·지역을 적어 주세요. 이름과 연락처는 받지 않습니다. 만족도와 인구통계는 아래 제출 버튼을 눌렀을 때 서버에 저장됩니다. CSV는 이 기기에 내려받을 수 있습니다.</p><p class="r-data-status" id="rDataStatus" aria-live="polite">${statusText}</p><button type="button" class="r-roster-back" id="rRetryResponse" hidden>검사 응답 다시 전송</button><div class="r-demographics"><label>성별<select data-demographic="gender"><option value="">선택</option><option ${demographics.gender === '여성' ? 'selected' : ''}>여성</option><option ${demographics.gender === '남성' ? 'selected' : ''}>남성</option><option ${demographics.gender === '기타' ? 'selected' : ''}>기타</option><option ${demographics.gender === '응답 원치 않음' ? 'selected' : ''}>응답 원치 않음</option></select></label><label>나이<input data-demographic="age" type="number" min="1" max="120" inputmode="numeric" value="${escapeHtml(demographics.age || '')}" placeholder="만 나이"></label><label>지역 (시·구)<input data-demographic="region" type="text" maxlength="40" value="${escapeHtml(demographics.region || '')}" placeholder="예: 서울시 성동구"></label></div>${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rSubmitFeedback" ${feedbackDone || !context?.consented ? 'disabled' : ''}>${feedbackDone ? '만족도 제출 완료' : '만족도·인구통계 서버 제출'}</button><button type="button" class="r-roster-back" id="rExportCsv">응답과 만족도 CSV 저장</button></section>`;
   }
   function reportBlocks(view, type) {
     const blocks = [];
@@ -226,6 +229,66 @@
       input.addEventListener('input', saveDemographics);
       input.addEventListener('change', saveDemographics);
     });
+    root.addEventListener('ptci:pilot-status', event => {
+      const status = event.detail?.status;
+      const message = { saving: '검사 응답을 서버에 저장하고 있습니다…', saved: '검사 응답이 서버에 저장되었습니다.', failed: '검사 응답 저장에 실패했습니다. 인터넷 연결을 확인하고 다시 검사해 주세요.', 'not-consented': '분석 저장에 동의하지 않아 서버에는 저장되지 않았습니다.' }[status];
+      const statusElement = resultView.querySelector('#rDataStatus');
+      if (statusElement && message) statusElement.textContent = message;
+      const retryButton = resultView.querySelector('#rRetryResponse');
+      if (retryButton) retryButton.hidden = status !== 'failed';
+    });
+    resultView.querySelector('#rRetryResponse')?.addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const context = root.PTCI_PILOT_CONTEXT;
+      if (!context?.responsePayload || !root.PTCI_PERSISTENCE) return;
+      button.disabled = true;
+      button.textContent = '전송 중…';
+      root.dispatchEvent(new CustomEvent('ptci:pilot-status', { detail: { status: 'saving' } }));
+      try {
+        await root.PTCI_PERSISTENCE.saveResponse(context.responsePayload);
+        context.status = 'saved';
+        root.dispatchEvent(new CustomEvent('ptci:pilot-status', { detail: { status: 'saved' } }));
+      } catch (error) {
+        context.status = error.status === 409 ? 'saved' : 'failed';
+        root.dispatchEvent(new CustomEvent('ptci:pilot-status', { detail: { status: context.status } }));
+      } finally {
+        button.disabled = false;
+        button.textContent = '검사 응답 다시 전송';
+      }
+    });
+    resultView.querySelector('#rSubmitFeedback')?.addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const context = root.PTCI_PILOT_CONTEXT;
+      if (!context?.consented || !context.responseId) { alert('분석 참여 동의가 확인되지 않아 서버에 제출할 수 없습니다.'); return; }
+      if (context.status !== 'saved') { alert('검사 응답 저장이 완료된 뒤 제출해 주세요.'); return; }
+      const values = readDemographics(resultView);
+      const scores = loadFit(result);
+      if (!values.gender || !values.age || !values.region || scores.some(value => !Number.isInteger(value) || value < 1 || value > 5)) {
+        alert('성별, 나이, 지역과 만족도 5개 항목을 모두 입력해 주세요. 성별은 “응답 원치 않음”을 선택할 수 있습니다.');
+        return;
+      }
+      const age = Number(values.age);
+      if (!Number.isInteger(age) || age < 1 || age > 120) { alert('나이는 1~120 사이의 정수로 입력해 주세요.'); return; }
+      button.disabled = true;
+      button.textContent = '제출 중…';
+      try {
+        await root.PTCI_PERSISTENCE.saveFeedback({ response_id: context.responseId, fit_ratings: scores, gender: values.gender, age, region: values.region.trim() });
+        saveFit(result, scores, values);
+        const saved = loadFitData(result);
+        saved.feedbackSubmitted = true;
+        try { localStorage.setItem(fitStorageKey(result), JSON.stringify(saved)); } catch (_) { /* Optional local feedback. */ }
+        button.textContent = '만족도 제출 완료';
+      } catch (error) {
+        if (error.status === 409) {
+          button.textContent = '만족도 제출 완료';
+          resultView.querySelector('#rDataStatus').textContent = '이 응답의 만족도는 이미 제출되었습니다.';
+        } else {
+          button.disabled = false;
+          button.textContent = '다시 제출';
+          resultView.querySelector('#rDataStatus').textContent = '만족도 제출에 실패했습니다. 연결을 확인하고 다시 시도해 주세요.';
+        }
+      }
+    });
     resultView.querySelector('#rExportCsv')?.addEventListener('click', () => {
       const values = readDemographics(resultView);
       if (!values.gender || !values.age || !values.region) { alert('성별, 나이, 지역을 입력한 뒤 CSV를 저장해 주세요. 성별은 “응답 원치 않음”을 선택할 수 있습니다.'); return; }
@@ -262,8 +325,8 @@
   function exportResultCsv(result) {
     const scores = loadFit(result);
     const demographics = loadFitData(result).demographics || {};
-    const headers = ['respondent_timestamp','type_code','gender','age','region',...QUESTIONS.map(item => `Q${item.id}`),'fit-type','fit-explore','fit-combine','fit-texture','fit-aroma'];
-    const values = [new Date().toISOString(),result.code,demographics.gender,demographics.age,demographics.region,...result.answers,...scores];
+    const headers = ['response_id','respondent_timestamp','type_code','gender','age','region',...QUESTIONS.map(item => `Q${item.id}`),'fit-type','fit-explore','fit-combine','fit-texture','fit-aroma'];
+    const values = [result.responseId,new Date().toISOString(),result.code,demographics.gender,demographics.age,demographics.region,...result.answers,...scores];
     const csv = '\ufeff' + [headers,values].map(row => row.map(value => `"${String(value ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
     const link = document.createElement('a');link.href=url;link.download=`FOODING_CLUB_PTCI_${Date.now()}.csv`;link.click();setTimeout(() => URL.revokeObjectURL(url),1000);
@@ -318,6 +381,88 @@
   const landingMascot = document.querySelector('.landing-mascot');
   if (landingMascot) { landingMascot.src = 'assets/character-main.png'; landingMascot.alt = 'FOODING CLUB 미식 탐험가 캐릭터'; }
 
+  function setPilotStatus(status) {
+    const context = root.PTCI_PILOT_CONTEXT;
+    if (context) context.status = status;
+    root.dispatchEvent(new CustomEvent('ptci:pilot-status', { detail: { status } }));
+  }
+  function submitPilotResponse(context) {
+    if (!context.consented) return;
+    if (!root.PTCI_PERSISTENCE) { setPilotStatus('failed'); return; }
+    root.PTCI_PERSISTENCE.saveResponse(context.responsePayload)
+      .then(() => setPilotStatus('saved'))
+      .catch(error => setPilotStatus(error.status === 409 ? 'saved' : 'failed'));
+  }
+  function setupPilotCollection() {
+    const finePrint = document.querySelector('.landing-fine');
+    if (finePrint && !document.getElementById('pilotDataConsent')) {
+      finePrint.insertAdjacentHTML('beforebegin', '<div class="pilot-consent"><label><input id="pilotDataConsent" type="checkbox"><span><b>응답 분석 참여에 동의합니다</b><br>동의하면 65문항 답변과 유형·축 점수를 호주 리전 Supabase 서버에 저장해 PTCI 파일럿을 분석합니다. 결과 만족도 제출 시 성별·나이·지역과 5개 만족도 점수도 저장됩니다.</span></label><p>이름과 연락처는 수집하지 않습니다. 파일럿 검증·분석이 끝나면 데이터를 삭제합니다. 동의하지 않아도 검사와 결과 확인은 가능하며 서버에는 저장되지 않습니다.</p></div>');
+    }
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = 'ptci-result.css?v=20261211-1';
+    document.head.append(stylesheet);
+    const persistenceScript = document.createElement('script');
+    persistenceScript.src = 'ptci-persistence.js?v=20261211-1';
+    persistenceScript.async = false;
+    document.head.append(persistenceScript);
+
+    const startButton = document.getElementById('startBtn');
+    if (startButton && typeof startButton.onclick === 'function') {
+      const originalStart = startButton.onclick;
+      startButton.onclick = function (event) {
+        const consent = Boolean(document.getElementById('pilotDataConsent')?.checked);
+        root.PTCI_ANALYTICS_CONSENT = consent;
+        root.PTCI_CONSENTED_AT = consent ? new Date().toISOString() : null;
+        return originalStart.call(this, event);
+      };
+    }
+    const nextButton = document.getElementById('nextBtn');
+    const originalAdvance = nextButton?.onclick;
+    if (typeof originalAdvance === 'function') {
+      nextButton.onclick = function (...args) {
+        const hadCompleted = state.completed;
+        const value = originalAdvance.apply(this, args);
+        if (!hadCompleted && state.completed && state.result) {
+          const result = state.result;
+          const responseId = crypto.randomUUID();
+          result.responseId = responseId;
+          const consented = root.PTCI_ANALYTICS_CONSENT === true;
+          const context = {
+            consented,
+            responseId: consented ? responseId : null,
+            localAttemptId: responseId,
+            status: consented ? 'saving' : 'not-consented',
+            responsePayload: {
+              id: consented ? responseId : null,
+              consent_version: root.PTCI_PERSISTENCE?.consentVersion,
+              consented_at: consented ? root.PTCI_CONSENTED_AT : null,
+              started_at: state.started ? new Date(state.started).toISOString() : null,
+              answers: [...state.answers],
+              result_code: result.code,
+              axis_means: result.axes.map(axis => Number(axis.mean.toFixed(4)))
+            }
+          };
+          root.PTCI_PILOT_CONTEXT = context;
+          renderPTCIResult();
+          submitPilotResponse(context);
+        }
+        return value;
+      };
+    }
+    const originalReset = root.reset;
+    if (typeof originalReset === 'function') {
+      root.reset = function (...args) {
+        root.PTCI_PILOT_CONTEXT = null;
+        root.PTCI_ANALYTICS_CONSENT = false;
+        root.PTCI_CONSENTED_AT = null;
+        const checkbox = document.getElementById('pilotDataConsent');
+        if (checkbox) checkbox.checked = false;
+        return originalReset.apply(this, args);
+      };
+    }
+  }
+
   root.renderResult = renderPTCIResult;
   root.renderRoster = renderPTCIRoster;
   root.renderHomeRoster = renderPTCIHomeRoster;
@@ -331,4 +476,5 @@
   if (shared) { if (byCode[shared]) openPTCIType(shared); else show('intro'); }
   const navResult = document.querySelector('.navlinks [data-go="result"]');
   if (navResult) navResult.onclick = () => { if (state.actualResult) state.result=state.actualResult; show(state.result ? 'result' : 'intro'); };
+  setupPilotCollection();
 })(globalThis);
