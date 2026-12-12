@@ -103,6 +103,8 @@
 .ptci-result .r-action.primary { color: #fff; border-color: transparent; background: linear-gradient(135deg,var(--type-light),var(--type-accent)); }
 .ptci-result .r-footer { padding: 22px 0; color: #988b9b; text-align: center; font-size: 12px; }
 .ptci-result .r-roster-back { margin-top: 12px; border: 0; background: transparent; color: var(--type-accent); font: inherit; font-size: 14px; font-weight: 750; cursor: pointer; }
+.ptci-result .r-admin-export { padding: 4px 8px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.ptci-result .r-admin-export:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 850px) {
   .ptci-result .r-hero { grid-template-columns: minmax(0,1fr) 210px; padding: 26px; }
   .ptci-result .r-axis-row { grid-template-columns: 135px minmax(0,1fr) 70px; gap: 9px; }

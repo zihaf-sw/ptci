@@ -19,6 +19,9 @@
     },
     "api/result-report.py": {
       "includeFiles": "{ptci-data.js,assets/food-*.jpg,assets/card-font/*}"
+    },
+    "api/admin-export.py": {
+      "includeFiles": "ptci-questions.json"
     }
   }
 }
