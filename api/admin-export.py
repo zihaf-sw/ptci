@@ -19,7 +19,13 @@ SUPABASE_URL = "https://xjrthnthqbooszgybrfc.supabase.co"
 SUPABASE_KEY = "sb_publishable_zar3AeXLghcgLW1MaLRQNg_H4y1pVqS"
 PAGE_SIZE = 1000
 QUESTIONS = json.loads((Path(__file__).resolve().parent.parent / "ptci-questions.json").read_text(encoding="utf-8"))
-LIKERT = {1: "전혀 그렇지 않다", 2: "그렇지 않은 편이다", 3: "보통이다", 4: "그런 편이다", 5: "매우 그렇다"}
+def excel_datetime(value):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+    except (AttributeError, ValueError):
+        return value
 
 
 def fetch_responses(password):
@@ -83,12 +89,12 @@ def make_workbook(rows):
         if len(answers) != 65 or len(means) != 4:
             raise ValueError("invalid response shape")
         sheet.append([
-            row.get("response_id"), row.get("submitted_at"), row.get("result_code"),
+            row.get("response_id"), excel_datetime(row.get("submitted_at")), row.get("result_code"),
             safe_excel_text(row.get("gender")), row.get("age"), safe_excel_text(row.get("region")),
-            *[LIKERT.get(value, value) for value in answers],
+            *answers,
             *means,
             *[(ratings[index] if index < len(ratings) else None) for index in range(5)],
-            row.get("feedback_submitted_at"),
+            excel_datetime(row.get("feedback_submitted_at")),
         ])
 
     questions = workbook.create_sheet("문항 안내")
@@ -116,6 +122,9 @@ def make_workbook(rows):
         for row in tab.iter_rows(min_row=2):
             for cell in row:
                 cell.alignment = Alignment(vertical="top", wrap_text=tab is questions)
+    for row in sheet.iter_rows(min_row=2):
+        for column in (2, 81):
+            row[column - 1].number_format = "yyyy-mm-dd hh:mm:ss"
 
     output = BytesIO()
     workbook.save(output)
