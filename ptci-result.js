@@ -343,7 +343,7 @@
       const passwordField = form.querySelector('#rAdminPassword');
       const submitButton = form.querySelector('button[type="submit"]');
       const status = form.querySelector('#rAdminStatus');
-      const password = passwordField.value;
+      const password = passwordField.value.trim();
       submitButton.disabled = true;
       submitButton.textContent = '엑셀 생성 중…';
       status.textContent = '비밀번호를 확인하고 파일을 준비하고 있습니다.';
@@ -357,7 +357,7 @@
         });
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
-          throw new Error(error.error || '다운로드에 실패했습니다. 비밀번호를 확인해 주세요.');
+          throw new Error(error.error || `다운로드에 실패했습니다. 서버 응답 코드: ${response.status}`);
         }
         const url = URL.createObjectURL(await response.blob());
         const anchor = document.createElement('a');

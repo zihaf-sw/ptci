@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
@@ -162,7 +163,7 @@ class handler(BaseHTTPRequestHandler):
         filename = "PTCI_파일럿_응답데이터_" + datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y%m%d") + ".xlsx"
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{filename}")
+        self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(filename, safe='')}")
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "private, no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
