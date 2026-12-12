@@ -87,7 +87,9 @@
     const context = root.PTCI_PILOT_CONTEXT;
     const statusText = { saving: '검사 응답을 서버에 저장하고 있습니다…', saved: '검사 응답이 서버에 저장되었습니다.', failed: '검사 응답 저장에 실패했습니다. 인터넷 연결을 확인하고 다시 검사해 주세요.', 'not-consented': '분석 저장에 동의하지 않아 서버에는 저장되지 않았습니다.' }[context?.status] || '검사 응답은 분석 참여에 동의한 경우에만 서버에 저장됩니다.';
     const feedbackDone = saved.feedbackSubmitted === true;
-    return `<section class="r-panel"><h2>결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 맞는지 평가하고, 파일럿 분석을 위해 성별·나이·지역을 적어 주세요. 이름과 연락처는 받지 않습니다. 만족도와 인구통계는 아래 제출 버튼을 눌렀을 때 서버에 저장됩니다. CSV는 이 기기에 내려받을 수 있습니다.</p><p class="r-data-status" id="rDataStatus" aria-live="polite">${statusText}</p><button type="button" class="r-roster-back" id="rRetryResponse" hidden>검사 응답 다시 전송</button><div class="r-demographics"><label>성별<select data-demographic="gender"><option value="">선택</option><option ${demographics.gender === '여성' ? 'selected' : ''}>여성</option><option ${demographics.gender === '남성' ? 'selected' : ''}>남성</option><option ${demographics.gender === '기타' ? 'selected' : ''}>기타</option><option ${demographics.gender === '응답 원치 않음' ? 'selected' : ''}>응답 원치 않음</option></select></label><label>나이<input data-demographic="age" type="number" min="1" max="120" inputmode="numeric" value="${escapeHtml(demographics.age || '')}" placeholder="만 나이"></label><label>지역 (시·구)<input data-demographic="region" type="text" maxlength="40" value="${escapeHtml(demographics.region || '')}" placeholder="예: 서울시 성동구"></label></div>${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rSubmitFeedback" ${feedbackDone || !context?.consented ? 'disabled' : ''}>${feedbackDone ? '만족도 제출 완료' : '만족도·인구통계 서버 제출'}</button><button type="button" class="r-roster-back" id="rExportCsv">응답과 만족도 CSV 저장</button></section>`;
+    const consentAtSubmit = !context?.consented;
+    const submitDisabled = feedbackDone || (!consentAtSubmit && context?.status !== 'saved');
+    return `<section class="r-panel"><h2>결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 맞는지 평가하고, 파일럿 분석을 위해 성별·나이·지역을 적어 주세요. 이름과 연락처는 수집하지 않습니다. 제출한 만족도와 인구통계는 검사 응답 ID에 연결해 저장됩니다.</p><p class="r-data-status" id="rDataStatus" aria-live="polite">${statusText}</p><button type="button" class="r-roster-back" id="rRetryResponse" hidden>검사 응답 다시 전송</button>${consentAtSubmit ? '<label class="r-feedback-consent"><input id="rFeedbackConsent" type="checkbox"><span>파일럿 분석을 위해 내 검사 응답과 만족도·성별·나이·지역을 서버에 저장하는 데 동의합니다.</span></label>' : ''}<div class="r-demographics"><label>성별<select data-demographic="gender"><option value="">선택</option><option ${demographics.gender === '여성' ? 'selected' : ''}>여성</option><option ${demographics.gender === '남성' ? 'selected' : ''}>남성</option><option ${demographics.gender === '기타' ? 'selected' : ''}>기타</option><option ${demographics.gender === '응답 원치 않음' ? 'selected' : ''}>응답 원치 않음</option></select></label><label>나이<input data-demographic="age" type="number" min="1" max="120" inputmode="numeric" value="${escapeHtml(demographics.age || '')}" placeholder="만 나이"></label><label>지역 (시·구)<input data-demographic="region" type="text" maxlength="40" value="${escapeHtml(demographics.region || '')}" placeholder="예: 서울시 성동구"></label></div>${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rSubmitFeedback" ${submitDisabled ? 'disabled' : ''}>${feedbackDone ? '만족도 제출 완료' : '만족도·인구통계 제출'}</button></section>`;
   }
   function reportBlocks(view, type) {
     const blocks = [];
@@ -210,7 +212,7 @@
       ? '<button type="button" class="r-action primary" id="rSaveCard">결과 카드 저장</button>'
       : `<a class="r-action primary" id="rSaveCard" href="${cardUrl}" download="PTCI_${type.code}.png">결과 카드 저장</a>`;
     const palette = typePalette(type);
-    resultView.innerHTML = `<div class="ptci-result" style="--type-accent:${palette.accent};--type-light:${palette.light};--type-wash:${palette.wash}"><section class="r-hero"><div><div class="r-eyebrow">${preview ? '16유형 안내 · 대표 예시' : '나의 유형 결과 · 65문항 응답 기준'}</div><div class="r-code-row"><span class="r-code">${type.code}</span><h1>${escapeHtml(type.name)}</h1>${type.underReview ? '<span class="r-review">이름 검토 중</span>' : ''}</div><div class="r-summary">${escapeHtml(intro)}</div></div><img src="${type.characterSrc}" alt="${escapeHtml(type.name)} 캐릭터"></section>${preview ? '<div class="r-notice">유형 설명을 미리 보는 화면입니다. 퍼센트와 나만의 설명은 65문항에 응답한 뒤 계산됩니다.</div>' : ''}${result.notice ? `<div class="r-notice">${escapeHtml(result.notice)}</div>` : ''}${preview ? '' : `<section class="r-panel"><h2>나의 미식 성향 분석</h2><p class="r-sub">글자는 방향, 퍼센트는 기준점에서 기운 정도입니다. 유형에 맞을 확률은 아닙니다. 가장 높은 축이 다음 축보다 10%포인트 이상 높을 때만 대표 축으로 표시합니다.</p>${result.axes.map(axisRow).join('')}</section>${keywordPanel(result)}${descriptionPanel(result)}`}<section class="r-panel"><h2>유형 해석</h2><div class="r-interpret"><div class="r-tabs" role="tablist" aria-label="유형 해석"><button type="button" class="r-tab" role="tab" aria-selected="true" data-tab="person">이런 사람이야</button><button type="button" class="r-tab" role="tab" aria-selected="false" data-tab="front">메뉴 앞에서</button></div><div class="r-interpret-body" role="tabpanel">${escapeHtml(type.person)}</div></div></section>${foodPanel(type)}${otherPanel(result,type)}${preview ? '' : fitPanel(result)}<div class="r-actions">${saveControl}<form class="r-report-form" method="post" action="/reports/PTCI_${type.code}.pdf"><input type="hidden" name="report"><button class="r-action" type="submit">전체 결과 PDF 저장</button></form><button type="button" class="r-action" id="rShare">공유하기</button><button type="button" class="r-action" id="rAllTypes">다른 유형 보기</button></div>${localFile ? '' : `<p id="rSaveHelp" hidden>다운로드가 막히면 <a href="${cardUrl}?view=1" target="_blank" rel="noopener">카드 이미지 열기</a>를 누른 뒤 이미지를 길게 눌러 저장하세요.</p>`}<p class="r-report-help" hidden>${localFile ? '' : '<button type="button" class="r-retry-report">PDF 다시 받기</button> · '}<button type="button" class="r-print-report">전체 결과 인쇄</button></p><div class="r-footer">${localFile ? '' : 'PDF 저장을 누르면 이 화면의 설명을 서버에서 파일로 변환합니다.<br>'}<button type="button" class="r-admin-export" id="rAdminExport">관리자 데이터 엑셀</button><br>FOODING CLUB · PTCI RESULT</div></div>`;
+    resultView.innerHTML = `<div class="ptci-result" style="--type-accent:${palette.accent};--type-light:${palette.light};--type-wash:${palette.wash}"><section class="r-hero"><div><div class="r-eyebrow">${preview ? '16유형 안내 · 대표 예시' : '나의 유형 결과 · 65문항 응답 기준'}</div><div class="r-code-row"><span class="r-code">${type.code}</span><h1>${escapeHtml(type.name)}</h1>${type.underReview ? '<span class="r-review">이름 검토 중</span>' : ''}</div><div class="r-summary">${escapeHtml(intro)}</div></div><img src="${type.characterSrc}" alt="${escapeHtml(type.name)} 캐릭터"></section>${preview ? '<div class="r-notice">유형 설명을 미리 보는 화면입니다. 퍼센트와 나만의 설명은 65문항에 응답한 뒤 계산됩니다.</div>' : ''}${result.notice ? `<div class="r-notice">${escapeHtml(result.notice)}</div>` : ''}${preview ? '' : `<section class="r-panel"><h2>나의 미식 성향 분석</h2><p class="r-sub">글자는 방향, 퍼센트는 기준점에서 기운 정도입니다. 유형에 맞을 확률은 아닙니다. 가장 높은 축이 다음 축보다 10%포인트 이상 높을 때만 대표 축으로 표시합니다.</p>${result.axes.map(axisRow).join('')}</section>${keywordPanel(result)}${descriptionPanel(result)}`}<section class="r-panel"><h2>유형 해석</h2><div class="r-interpret"><div class="r-tabs" role="tablist" aria-label="유형 해석"><button type="button" class="r-tab" role="tab" aria-selected="true" data-tab="person">이런 사람이야</button><button type="button" class="r-tab" role="tab" aria-selected="false" data-tab="front">메뉴 앞에서</button></div><div class="r-interpret-body" role="tabpanel">${escapeHtml(type.person)}</div></div></section>${foodPanel(type)}${otherPanel(result,type)}${preview ? '' : fitPanel(result)}<div class="r-actions">${saveControl}<form class="r-report-form" method="post" action="/reports/PTCI_${type.code}.pdf"><input type="hidden" name="report"><button class="r-action" type="submit">전체 결과 PDF 저장</button></form><button type="button" class="r-action" id="rShare">공유하기</button><button type="button" class="r-action" id="rAllTypes">다른 유형 보기</button></div>${localFile ? '' : `<p id="rSaveHelp" hidden>다운로드가 막히면 <a href="${cardUrl}?view=1" target="_blank" rel="noopener">카드 이미지 열기</a>를 누른 뒤 이미지를 길게 눌러 저장하세요.</p>`}<p class="r-report-help" hidden>${localFile ? '' : '<button type="button" class="r-retry-report">PDF 다시 받기</button> · '}<button type="button" class="r-print-report">전체 결과 인쇄</button></p><div class="r-footer">${localFile ? '' : 'PDF 저장을 누르면 이 화면의 설명을 서버에서 파일로 변환합니다.<br>'}<button type="button" class="r-admin-export" id="rAdminExport">관리자 데이터 엑셀</button><br>FOODING CLUB · PTCI RESULT</div><dialog class="r-admin-dialog" id="rAdminDialog" aria-labelledby="rAdminTitle"><button type="button" class="r-admin-close" id="rAdminClose" aria-label="닫기">×</button><h2 id="rAdminTitle">관리자 데이터 엑셀</h2><p>관리자 비밀번호를 입력하면 응답 데이터를 Excel 파일로 내려받습니다.</p><form id="rAdminForm"><label for="rAdminPassword">관리자 비밀번호</label><input id="rAdminPassword" type="password" autocomplete="off" maxlength="256" required><p class="r-admin-status" id="rAdminStatus" aria-live="polite"></p><button type="submit" class="r-action primary">엑셀 다운로드</button></form></dialog></div>`;
     document.title = `PTCI ${type.code} ${type.name} 결과`;
     resultView.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {
       resultView.querySelectorAll('[data-tab]').forEach(other => other.setAttribute('aria-selected', String(other === button)));
@@ -236,6 +238,11 @@
       if (statusElement && message) statusElement.textContent = message;
       const retryButton = resultView.querySelector('#rRetryResponse');
       if (retryButton) retryButton.hidden = status !== 'failed';
+      const feedbackButton = resultView.querySelector('#rSubmitFeedback');
+      const context = root.PTCI_PILOT_CONTEXT;
+      if (feedbackButton && context?.consented && !loadFitData(result).feedbackSubmitted) {
+        feedbackButton.disabled = status !== 'saved';
+      }
     });
     resultView.querySelector('#rRetryResponse')?.addEventListener('click', async event => {
       const button = event.currentTarget;
@@ -259,8 +266,26 @@
     resultView.querySelector('#rSubmitFeedback')?.addEventListener('click', async event => {
       const button = event.currentTarget;
       const context = root.PTCI_PILOT_CONTEXT;
-      if (!context?.consented || !context.responseId) { alert('분석 참여 동의가 확인되지 않아 서버에 제출할 수 없습니다.'); return; }
-      if (context.status !== 'saved') { alert('검사 응답 저장이 완료된 뒤 제출해 주세요.'); return; }
+      if (!context || !root.PTCI_PERSISTENCE) { alert('검사 정보가 없어 제출할 수 없습니다. 검사를 다시 완료해 주세요.'); return; }
+      if (!context.consented) {
+        if (!resultView.querySelector('#rFeedbackConsent')?.checked) {
+          alert('서버에 제출하려면 파일럿 분석 저장에 동의해 주세요.');
+          return;
+        }
+        context.consented = true;
+        context.responseId = result.responseId || crypto.randomUUID();
+        result.responseId = context.responseId;
+        root.PTCI_ANALYTICS_CONSENT = true;
+        context.responsePayload = {
+          id: context.responseId,
+          consent_version: root.PTCI_PERSISTENCE.consentVersion,
+          consented_at: new Date().toISOString(),
+          started_at: state.started ? new Date(state.started).toISOString() : null,
+          answers: [...result.answers],
+          result_code: result.code,
+          axis_means: result.axes.map(axis => Number(axis.mean.toFixed(4)))
+        };
+      }
       const values = readDemographics(resultView);
       const scores = loadFit(result);
       if (!values.gender || !values.age || !values.region || scores.some(value => !Number.isInteger(value) || value < 1 || value > 5)) {
@@ -272,6 +297,16 @@
       button.disabled = true;
       button.textContent = '제출 중…';
       try {
+        if (context.status !== 'saved') {
+          if (context.status === 'saving') throw new Error('응답 저장이 완료될 때까지 잠시 기다려 주세요.');
+          resultView.querySelector('#rDataStatus').textContent = '검사 응답을 서버에 저장하고 있습니다…';
+          try {
+            await root.PTCI_PERSISTENCE.saveResponse(context.responsePayload);
+          } catch (error) {
+            if (error.status !== 409) throw error;
+          }
+          context.status = 'saved';
+        }
         await root.PTCI_PERSISTENCE.saveFeedback({ response_id: context.responseId, fit_ratings: scores, gender: values.gender, age, region: values.region.trim() });
         saveFit(result, scores, values);
         const saved = loadFitData(result);
@@ -285,16 +320,9 @@
         } else {
           button.disabled = false;
           button.textContent = '다시 제출';
-          resultView.querySelector('#rDataStatus').textContent = '만족도 제출에 실패했습니다. 연결을 확인하고 다시 시도해 주세요.';
+          resultView.querySelector('#rDataStatus').textContent = error.message || '제출에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
         }
       }
-    });
-    resultView.querySelector('#rExportCsv')?.addEventListener('click', () => {
-      const values = readDemographics(resultView);
-      if (!values.gender || !values.age || !values.region) { alert('성별, 나이, 지역을 입력한 뒤 CSV를 저장해 주세요. 성별은 “응답 원치 않음”을 선택할 수 있습니다.'); return; }
-      const age = Number(values.age);
-      if (!Number.isInteger(age) || age < 1 || age > 120) { alert('나이는 1~120 사이의 정수로 입력해 주세요.'); return; }
-      exportResultCsv(result);
     });
     resultView.querySelector('#rSaveCard').addEventListener('click', () => {
       if (localFile) return saveResultCard(result, type);
@@ -303,13 +331,22 @@
     bindReportForm(resultView, type);
     resultView.querySelector('#rShare').addEventListener('click', () => shareResult(type));
     resultView.querySelector('#rAllTypes').addEventListener('click', () => show('types'));
-    resultView.querySelector('#rAdminExport')?.addEventListener('click', async event => {
-      const password = window.prompt('관리자 비밀번호를 입력하세요.');
-      if (!password) return;
-      const button = event.currentTarget;
-      button.disabled = true;
-      const label = button.textContent;
-      button.textContent = '엑셀 생성 중…';
+    const adminDialog = resultView.querySelector('#rAdminDialog');
+    resultView.querySelector('#rAdminExport')?.addEventListener('click', () => {
+      adminDialog?.showModal();
+      resultView.querySelector('#rAdminPassword')?.focus();
+    });
+    resultView.querySelector('#rAdminClose')?.addEventListener('click', () => adminDialog?.close());
+    resultView.querySelector('#rAdminForm')?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const passwordField = form.querySelector('#rAdminPassword');
+      const submitButton = form.querySelector('button[type="submit"]');
+      const status = form.querySelector('#rAdminStatus');
+      const password = passwordField.value;
+      submitButton.disabled = true;
+      submitButton.textContent = '엑셀 생성 중…';
+      status.textContent = '비밀번호를 확인하고 파일을 준비하고 있습니다.';
       try {
         const response = await fetch('/api/admin-export', {
           method: 'POST',
@@ -328,11 +365,13 @@
         anchor.download = 'PTCI_파일럿_응답데이터.xlsx';
         anchor.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
+        passwordField.value = '';
+        adminDialog.close();
       } catch (error) {
-        alert(error.message || '엑셀 다운로드에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+        status.textContent = error.message || '엑셀 다운로드에 실패했습니다. 잠시 후 다시 시도해 주세요.';
       } finally {
-        button.disabled = false;
-        button.textContent = label;
+        submitButton.disabled = false;
+        submitButton.textContent = '엑셀 다운로드';
       }
     });
   }
@@ -353,15 +392,6 @@
     const home = document.getElementById('homeRoster');
     home.innerHTML = typeLegend() + orderedByPalette(data.types).map(type => `<button type="button" class="mini-card" data-code="${type.code}" style="--card-accent:${typeColor(type)}" aria-label="${escapeHtml(type.name)} 유형 보기"><span class="code-pill" style="background:${typeColor(type)}">${type.code}</span><img loading="lazy" src="${type.characterSrc}" alt=""><strong>${escapeHtml(type.name)}</strong></button>`).join('');
     home.querySelectorAll('[data-code]').forEach(button => button.addEventListener('click', () => openPTCIType(button.dataset.code)));
-  }
-  function exportResultCsv(result) {
-    const scores = loadFit(result);
-    const demographics = loadFitData(result).demographics || {};
-    const headers = ['response_id','respondent_timestamp','type_code','gender','age','region',...QUESTIONS.map(item => `Q${item.id}`),'fit-type','fit-explore','fit-combine','fit-texture','fit-aroma'];
-    const values = [result.responseId,new Date().toISOString(),result.code,demographics.gender,demographics.age,demographics.region,...result.answers,...scores];
-    const csv = '\ufeff' + [headers,values].map(row => row.map(value => `"${String(value ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    const link = document.createElement('a');link.href=url;link.download=`FOODING_CLUB_PTCI_${Date.now()}.csv`;link.click();setTimeout(() => URL.revokeObjectURL(url),1000);
   }
   async function shareResult(type) {
     const url = location.protocol.startsWith('http') ? new URL(location.href) : null;
