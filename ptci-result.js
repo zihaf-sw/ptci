@@ -333,7 +333,7 @@
   }
   async function shareResult(type) {
     const url = location.protocol.startsWith('http') ? new URL(location.href) : null;
-    if (url) { url.search = ''; url.hash = ''; url.searchParams.set('type',type.code); }
+    if (url) { url.search = ''; url.hash = ''; url.searchParams.set('type',type.code); url.searchParams.set('share','20261212'); }
     const text = `FOODING CLUB PTCI · ${type.name} (${type.code})\n${type.summary}${url ? '\n'+url : ''}`;
     if (navigator.share && url) {
       try {
