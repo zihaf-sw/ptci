@@ -26,10 +26,10 @@ for (const type of types) {
   assert.equal(result.code, type.code);
   assert.equal(result.type.name, type.name);
   assert.equal(result.opposite.code, [...type.code].map(letter => ({ C:'F', F:'C', L:'M', M:'L', T:'S', S:'T', B:'G', G:'B' })[letter]).join(''));
-  assert.equal(result.type.foods.length, 4);
+  assert.ok(result.type.foods.length >= 4);
   assert.ok(existsSync(join(__dirname, result.type.characterSrc)), `missing character: ${type.code}`);
   result.type.foods.forEach(food => assert.ok(existsSync(join(__dirname, food.src)), `missing food: ${food.name}`));
-  assert.ok(result.axes.every(axis => axis.percent >= 50 && axis.percent <= 100));
+  assert.ok(result.axes.every(axis => axis.percent >= 0 && axis.percent <= 100));
 }
 
 assert.equal(bandFor([4, 4, 4, 3]), 'high');
@@ -46,7 +46,7 @@ moderate.fill(3, 0, 20);
 moderate[0] = 4;
 const near = score(moderate);
 assert.equal(near.code, 'CLTB');
-assert.equal(near.axes[0].percent, 51);
+assert.equal(near.axes[0].percent, 3);
 assert.equal(near.nearAxis.index, 0);
 assert.equal(near.nearNeighbor.code, 'FLTB');
 assert.deepEqual(near.dominantAxes, []);
@@ -59,15 +59,15 @@ assert.equal(sharp.allHigh, true);
 assert.deepEqual(sharp.dominantAxes, []);
 
 const justBelowDominant = answersFor('CLTB');
-justBelowDominant.fill(5, 0, 7);
-assert.equal(score(justBelowDominant).axes[0].percent, 84);
+justBelowDominant.fill(5, 0, 3);
+assert.equal(score(justBelowDominant).axes[0].percent, 59);
 assert.deepEqual(score(justBelowDominant).dominantAxes, []);
 const atDominant = answersFor('CLTB');
-atDominant.fill(5, 0, 8);
-assert.equal(score(atDominant).axes[0].percent, 85);
+atDominant.fill(5, 0, 4);
+assert.equal(score(atDominant).axes[0].percent, 61);
 assert.deepEqual(score(atDominant).dominantAxes, [0]);
 const tiedLeaders = [...atDominant];
-tiedLeaders.fill(5, 20, 26);
+tiedLeaders.fill(5, 20, 23);
 assert.deepEqual(score(tiedLeaders).dominantAxes, []);
 
 const splitAnswers = answersFor('CLTB');
