@@ -119,7 +119,7 @@
     const nearNeighbor = nearNeighborCode ? data.types.find(item => item.code === nearNeighborCode) : null;
     const allKeywords = axes.flatMap(axis => axis.keywords).sort((a, b) => Math.abs(b.mean - 3) - Math.abs(a.mean - 3));
     const summary = [
-      `${type.name}야. ${type.summary}`,
+      `${type.name}야. ${type.tagline}`,
       dominantAxes.length ? `네 가지 중에서는 ${dominantAxes.map(index => data.axes[index].name).join('·')}이 가장 뚜렷하게 나왔어.` : '',
       allKeywords.length ? `문항별 응답에서는 ${allKeywords.slice(0, 2).map(facet => facet.keywordName).join(', ')} 성향이 눈에 띄어.` : '',
       nearAxis && nearNeighbor ? `${nearAxis.name}은 기준선 가까이라 ${nearNeighbor.code} ${nearNeighbor.name} 설명도 같이 읽어 봐.` : '',
