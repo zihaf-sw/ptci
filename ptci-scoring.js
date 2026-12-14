@@ -121,7 +121,7 @@
     const summary = [
       `${type.name}야. ${type.summary}`,
       dominantAxes.length ? `네 가지 중에서는 ${dominantAxes.map(index => data.axes[index].name).join('·')}이 가장 뚜렷하게 나왔어.` : '',
-      allKeywords.length ? `그중에서도 ${allKeywords.slice(0, 2).map(facet => facet.keywordName).join(', ')} 성향이 눈에 띄어.` : '',
+      allKeywords.length ? `문항별 응답에서는 ${allKeywords.slice(0, 2).map(facet => facet.keywordName).join(', ')} 성향이 눈에 띄어.` : '',
       nearAxis && nearNeighbor ? `${nearAxis.name}은 기준선 가까이라 ${nearNeighbor.code} ${nearNeighbor.name} 설명도 같이 읽어 봐.` : '',
     ].filter(Boolean).join(' ');
     const allHigh = axes.every(axis => axis.mean >= 4);
