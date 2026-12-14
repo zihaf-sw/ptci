@@ -79,6 +79,10 @@
 .ptci-result .r-food-photo { width: 100%; aspect-ratio: 1; border-radius: 13px; background-color: #efe1f4; background-repeat: no-repeat; }
 .ptci-result .r-food-name { margin: 12px 5px 6px; font-size: 16px; font-weight: 850; line-height: 1.5; }
 .ptci-result .r-food-description { margin: 0 5px 6px; color: #786b7d; font-size: 13px; line-height: 1.65; }
+.ptci-result .r-food-extra { margin-top: 18px; padding: 17px 20px; border: 1px solid var(--r-line); border-radius: 18px; background: #fbf7fc; }
+.ptci-result .r-food-extra h3 { margin: 0 0 10px; font-size: 16px; }
+.ptci-result .r-food-extra p { margin: 8px 0 0; color: #685d6d; font-size: 14px; line-height: 1.65; }
+.ptci-result .r-food-extra strong { color: #33203b; }
 .ptci-result .r-other-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .ptci-result .r-other { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 12px; align-items: center; width: 100%; padding: 13px; border: 1px solid var(--r-line); border-top: 4px solid var(--card-accent,var(--r-line)); border-radius: 18px; background: #fff; color: inherit; text-align: left; cursor: pointer; }
 .ptci-result .r-other img { width: 88px; height: 88px; object-fit: contain; }
