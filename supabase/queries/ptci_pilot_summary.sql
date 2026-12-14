@@ -7,7 +7,7 @@ from public.ptci_pilot_responses
 group by result_code
 order by responses desc, result_code;
 
--- One row per response, joined to its optional demographic and satisfaction row.
+-- One row per response, joined to its optional satisfaction row.
 -- response_id is the key shared by both tables.
 select
   r.id as response_id,
@@ -15,9 +15,9 @@ select
   r.result_code,
   r.answers,
   r.axis_means,
-  f.gender,
-  f.age,
-  f.region,
+  coalesce(r.gender, f.gender) as gender,
+  coalesce(r.age, f.age) as age,
+  coalesce(r.region, f.region) as region,
   f.fit_ratings
 from public.ptci_pilot_responses r
 left join public.ptci_pilot_feedback f on f.response_id = r.id
@@ -47,19 +47,27 @@ group by r.result_code
 having count(*) >= 5
 order by feedback_count desc, r.result_code;
 
--- Demographic breakdown with small groups suppressed
-select
-  f.gender,
+-- Demographic breakdown of test takers, including those who skipped satisfaction.
+with basics as (
+  select coalesce(r.gender, f.gender) as gender,
+         coalesce(r.age, f.age) as age
+  from public.ptci_pilot_responses r
+  left join public.ptci_pilot_feedback f on f.response_id = r.id
+), age_bands as (
+  select gender,
   case
-    when f.age < 20 then '10대 이하'
-    when f.age < 30 then '20대'
-    when f.age < 40 then '30대'
-    when f.age < 50 then '40대'
-    when f.age < 60 then '50대'
+    when age < 20 then '10대 이하'
+    when age < 30 then '20대'
+    when age < 40 then '30대'
+    when age < 50 then '40대'
+    when age < 60 then '50대'
     else '60대 이상'
-  end as age_band,
-  count(*) as feedback_count
-from public.ptci_pilot_feedback f
-group by f.gender, age_band
+  end as age_band
+  from basics
+  where gender is not null and age is not null
+)
+select gender, age_band, count(*) as response_count
+from age_bands
+group by gender, age_band
 having count(*) >= 5
-order by age_band, f.gender;
+order by age_band, gender;

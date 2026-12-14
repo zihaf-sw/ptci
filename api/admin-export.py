@@ -103,7 +103,7 @@ def make_workbook(rows):
     for item in QUESTIONS:
         questions.append([item["id"], safe_excel_text(item["text"]), "1 전혀 그렇지 않다 · 2 그렇지 않은 편이다 · 3 보통이다 · 4 그런 편이다 · 5 매우 그렇다"])
     questions.append([])
-    questions.append(["응답 ID", "응답 한 건마다 생성되는 고유 ID이며, 만족도·인구통계가 제출된 경우 해당 정보도 이 ID로 연결됩니다."])
+    questions.append(["응답 ID", "응답 한 건마다 생성되는 고유 ID이며, 0부 기본 정보는 검사 응답에 저장되고, 만족도를 제출하면 같은 ID로 연결됩니다."])
 
     for tab in (sheet, questions):
         tab.freeze_panes = "G2" if tab is sheet else "A2"

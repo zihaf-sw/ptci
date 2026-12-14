@@ -89,10 +89,6 @@
 .ptci-result .r-other p { margin: 5px 0 0; color: var(--r-muted); font-size: 13px; line-height: 1.5; }
 .ptci-result .r-fit-row { display: grid; grid-template-columns: 112px minmax(0,1fr) 228px; gap: 10px; align-items: center; min-height: 48px; border-top: 1px solid var(--r-line); font-size: 14px; }
 .ptci-result .r-fit-row b { color: var(--r-purple); }
-.ptci-result .r-demographics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0 0 20px; }
-.ptci-result .r-demographics label { display: grid; gap: 6px; color: #65556b; font-size: 13px; font-weight: 750; }
-.ptci-result .r-demographics input, .ptci-result .r-demographics select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--r-line); border-radius: 11px; background: #fff; color: var(--r-ink); font: inherit; font-size: 14px; }
-.ptci-result .r-demographics input:focus, .ptci-result .r-demographics select:focus { outline: 2px solid var(--type-light); outline-offset: 1px; }
 .ptci-result .r-fit-scale { display: flex; justify-content: space-between; gap: 7px; }
 .ptci-result .r-fit-scale button { width: 34px; height: 34px; border: 1px solid #cdb8d8; border-radius: 50%; background: #fff; color: #695a70; font: inherit; font-size: 14px; cursor: pointer; }
 .ptci-result .r-fit-scale button[aria-pressed="true"] { color: #fff; border-color: var(--type-accent); background: var(--type-accent); }
@@ -139,7 +135,6 @@
   .ptci-result .r-interpret { grid-template-columns: minmax(0,1fr); }
   .ptci-result .r-tabs { flex-direction: row; }
   .ptci-result .r-tabs .r-tab { flex: 1; }
-  .ptci-result .r-demographics { grid-template-columns: minmax(0,1fr); }
   .ptci-result .r-actions { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 420px) {

@@ -157,7 +157,11 @@ body:not(.ptci-dev) .two-col{grid-template-columns:1fr!important}
 .food-tile small{font-size:13px;line-height:1.6;min-height:38px}
 @media(max-width:640px){.food-photo-wrap{height:174px}.food-tile small{font-size:12px}}
 .mini-card{border-top:4px solid var(--card-accent,#9060bc)!important}.roster-card{border-top:4px solid var(--card-accent,#9060bc)!important}
-</style><link rel="stylesheet" href="ptci-result.css?v=20261124-3"></head><body><div class="wrap"><header class="nav"><div class="brand">FOODING<br/>CLUB<small>PTCI · FOOD PERSONALITY</small></div><nav class="navlinks"><button data-go="intro">홈 · 검사 소개</button><button data-go="types">16유형 도감</button><button data-go="result">나의 결과</button></nav><button class="btn soft" id="navReset" style="font-size:12px;padding:10px 15px">다시 검사하기</button></header>
+
+/* Part 0: participant basics before the 65 questions. */
+.pilot-basics{padding:26px 30px}.pilot-basics .muted{margin:8px 0 22px}.pilot-basics-fields{display:grid;gap:20px;max-width:680px}.pilot-basics-fields label{display:grid;gap:9px;color:#64536e;font-size:17px;font-weight:800}.pilot-basics-fields input,.pilot-basics-fields select{width:100%;min-height:68px;padding:15px 20px;border:2px solid #eaddef;border-radius:20px;background:#fff;color:#39164f;font:700 20px 'Noto Sans KR',sans-serif}.pilot-basics-fields input::placeholder{color:#8a808c}.pilot-basics-fields input:focus,.pilot-basics-fields select:focus{outline:3px solid #d6b7e8;outline-offset:2px}
+@media(max-width:640px){.pilot-basics{padding:22px 18px}.pilot-basics-fields{gap:18px}.pilot-basics-fields label{font-size:16px}.pilot-basics-fields input,.pilot-basics-fields select{min-height:61px;font-size:18px}}
+</style><link rel="stylesheet" href="ptci-result.css?v=20261214-0"></head><body><div class="wrap"><header class="nav"><div class="brand">FOODING<br/>CLUB<small>PTCI · FOOD PERSONALITY</small></div><nav class="navlinks"><button data-go="intro">홈 · 검사 소개</button><button data-go="types">16유형 도감</button><button data-go="result">나의 결과</button></nav><button class="btn soft" id="navReset" style="font-size:12px;padding:10px 15px">다시 검사하기</button></header>
 <main id="introView">
 <section class="landing-hero">
   <div class="landing-copy">
@@ -221,16 +225,16 @@ const SURVEY_PARTS=[
  {id:3,title:'식감',start:35,end:50,description:'씹을 때의 느낌을 떠올려 주세요. 맛은 비슷하다고 생각하고, 바삭한지 부드러운지만 보면 돼요.'},
  {id:4,title:'향의 강도',start:50,end:65,description:'음식을 먹을 때 느껴지는 향을 떠올려 주세요. 각 음식에서 향이 진하게 느껴지는 것을 얼마나 좋아하는지 묻는 질문이에요.'}
 ];
-const SURVEY_PAGES=SURVEY_PARTS.flatMap(part=>{
+const SURVEY_PAGES=[{begin:0,end:0,part:{id:0,title:'기본 정보',description:'파일럿 분석을 위한 기본 정보를 입력해 주세요.'},demographic:true},...SURVEY_PARTS.flatMap(part=>{
  const pages=[];
  for(let begin=part.start;begin<part.end;begin+=PAGE_SIZE) pages.push({begin,end:Math.min(part.end,begin+PAGE_SIZE),part});
  return pages;
-});
-const state={answers:Array(QUESTIONS.length).fill(null),page:0,view:'intro',result:null,started:0,completed:false};
+})];
+const state={answers:Array(QUESTIONS.length).fill(null),demographics:{gender:'',age:'',region:''},page:0,view:'intro',result:null,started:0,completed:false};
 let lastSaved=0;
 const $=id=>document.getElementById(id); function safeGet(k){try{return localStorage.getItem(k)}catch(e){return null}} function safeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}} function safeRemove(k){try{localStorage.removeItem(k)}catch(e){}} const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function saveDraft(){try{localStorage.setItem(key,JSON.stringify({answers:state.answers,page:state.page,started:state.started,completed:state.completed}));lastSaved=Date.now()}catch(e){/* Restricted storage: continue without persistence. */}}
-function loadDraft(){try{let o=JSON.parse(localStorage.getItem(key));if(o&&Array.isArray(o.answers)&&o.answers.length===QUESTIONS.length){state.answers=o.answers.map(n=>[1,2,3,4,5].includes(n)?n:null);state.page=Math.max(0,Math.min(SURVEY_PAGES.length-1,Number(o.page)||0));state.started=o.started||Date.now();state.completed=!!o.completed&&state.answers.every(n=>n!==null)}}catch(e){}}
+function saveDraft(){try{localStorage.setItem(key,JSON.stringify({answers:state.answers,demographics:state.demographics,page:state.page,started:state.started,completed:state.completed}));lastSaved=Date.now()}catch(e){/* Restricted storage: continue without persistence. */}}
+function loadDraft(){try{let o=JSON.parse(localStorage.getItem(key));if(o&&Array.isArray(o.answers)&&o.answers.length===QUESTIONS.length){state.answers=o.answers.map(n=>[1,2,3,4,5].includes(n)?n:null);state.demographics={gender:String(o.demographics?.gender||''),age:String(o.demographics?.age||''),region:String(o.demographics?.region||'')};state.page=o.demographics?Math.max(0,Math.min(SURVEY_PAGES.length-1,Number(o.page)||0)):0;state.started=o.started||Date.now();state.completed=!!o.completed&&state.answers.every(n=>n!==null)}}catch(e){}}
 function show(v){state.view=v;['intro','test','result','types'].forEach(k=>$(k+'View').classList.toggle('main-hidden',k!==v));try{window.scrollTo(0,0)}catch(e){};if(v==='test')renderQuestions();if(v==='types')renderRoster();if(v==='result'){if(!state.result){show('intro');return}renderResult()}}
 function renderQuestions(){
  const page=SURVEY_PAGES[state.page],{begin,end,part}=page;
@@ -245,11 +249,26 @@ function renderQuestions(){
  }
  $('prevBtn').disabled=state.page===0;$('prevBtn').textContent='← 이전';$('nextBtn').hidden=false;
  const pilotNotice=state.page===0?'<section class="panel pilot-notice"><b>파일럿 검증을 위한 베타테스트</b><p>PTCI 결과 해석과 16유형 설명을 검증하기 위한 파일럿 베타테스트입니다. 응답과 결과 만족도 피드백은 연구·서비스 개선에 활용됩니다.</p></section>':'';
+ if(page.demographic){
+  const d=state.demographics;
+  const options=['여성','남성','기타','응답 원치 않음'].map(value=>`<option value="${value}" ${d.gender===value?'selected':''}>${value}</option>`).join('');
+  $('questionsContainer').innerHTML=pilotNotice+`<section class="panel pilot-basics"><div class="eyebrow">0부 · 기본 정보</div><p class="muted">파일럿 결과 분석을 위한 기본 정보입니다. 1부 문항 전에 입력해 주세요.</p><div class="pilot-basics-fields"><label>성별<select data-basic="gender" aria-label="성별"><option value="">선택</option>${options}</select></label><label>나이<input data-basic="age" type="number" min="1" max="120" inputmode="numeric" aria-label="만 나이" value="${esc(d.age)}" placeholder="만 나이"></label><label>지역 (시·구)<input data-basic="region" type="text" maxlength="40" aria-label="지역 (시·구)" value="${esc(d.region)}" placeholder="예: 서울시 성동구"></label></div></section>`;
+  $('questionsContainer').querySelectorAll('[data-basic]').forEach(input=>{const save=()=>{state.demographics[input.dataset.basic]=input.value;saveDraft()};input.addEventListener('input',save);input.addEventListener('change',save)});
+  $('nextBtn').textContent='1부로 이동 →';return;
+ }
+
  $('questionsContainer').innerHTML=pilotNotice+`<section class="panel"><div class="eyebrow">${part.id}부 · ${part.title}</div><p class="muted">${esc(part.description)}</p></section>`+QUESTIONS.slice(begin,end).map(q=>`<article class="qcard"><div><div class="qnum">${q.part}부 · ${q.number}번</div><p class="qtitle">${esc(q.text)}</p></div><div><div class="scale" aria-label="${q.part}부 ${q.number}번 응답">${[1,2,3,4,5].map(n=>`<button type="button" data-q="${q.id-1}" data-score="${n}" aria-label="${n}점" aria-pressed="${state.answers[q.id-1]===n}" class="${state.answers[q.id-1]===n?'selected':''}">${n}</button>`).join('')}</div><div class="scale-labels"><span>전혀 아니다</span><span>매우 그렇다</span></div></div></article>`).join('');
  $('nextBtn').textContent=state.page===SURVEY_PAGES.length-1?'응답 완료':'다음 →';
  $('questionsContainer').querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{let i=+b.dataset.q,n=+b.dataset.score;state.answers[i]=n;state.result=null;state.actualResult=null;saveDraft();const done=state.answers.filter(x=>x!==null).length;$('progressFill').style.width=(done/QUESTIONS.length*100)+'%';$('progressText').textContent=`${done} / ${QUESTIONS.length}문항 응답 완료 · ${Math.round(done/QUESTIONS.length*100)}%`;b.parentElement.querySelectorAll('[data-score]').forEach(option=>{const selected=option===b;option.classList.toggle('selected',selected);option.setAttribute('aria-pressed',String(selected))})});
 }
 function advance(){
+ if(SURVEY_PAGES[state.page].demographic){
+  const d=state.demographics,age=Number(d.age),region=d.region.trim();
+  if(!['여성','남성','기타','응답 원치 않음'].includes(d.gender)){alert('성별을 선택해 주세요.');$('questionsContainer').querySelector('[data-basic=gender]')?.focus();return}
+  if(!d.age||!Number.isInteger(age)||age<1||age>120){alert('만 나이를 1~120 사이의 숫자로 입력해 주세요.');$('questionsContainer').querySelector('[data-basic=age]')?.focus();return}
+  if(!region||region.length>40){alert('지역(시·구)을 입력해 주세요.');$('questionsContainer').querySelector('[data-basic=region]')?.focus();return}
+  d.region=region;state.page++;saveDraft();show('test');return;
+ }
  const {begin,end}=SURVEY_PAGES[state.page],missing=[];
  for(let i=begin;i<end;i++)if(state.answers[i]===null)missing.push(i+1);
  if(missing.length){alert(`먼저 ${missing.slice(0,9).join(', ')}번 문항에 응답해 주세요.`);return}
@@ -364,7 +383,7 @@ async function saveResultCard(){let r=state.result,t=r.profile;if(!r)return;let 
  let rw=img.naturalWidth*fit,rh=img.naturalHeight*fit;
  c.drawImage(img,450-rw/2,245+(440-rh)/2,rw,rh);c.fillStyle=t[3];roundRect(c,315,705,270,68,33);c.fill();c.fillStyle='white';c.font='bold 41px sans-serif';c.fillText(r.code,450,754);c.fillStyle='#48245d';c.font='900 50px sans-serif';c.fillText(t[1],450,842);c.font='bold 24px sans-serif';wrapText(c,t[6],450,895,690,38);r.axes.forEach((v,i)=>{let y=1008+i*45;c.fillStyle='#674e70';c.font='bold 21px sans-serif';c.textAlign='left';c.fillText(AXES[i].name,130,y);c.fillStyle='#e9deed';roundRect(c,330,y-22,370,18,9);c.fill();c.fillStyle=t[3];roundRect(c,330,y-22,Math.max(4,v.score*3.7),18,9);c.fill();c.textAlign='right';c.fillStyle='#49335a';c.fillText(Math.round(v.score)+'%',762,y)});c.textAlign='center';c.font='19px sans-serif';c.fillStyle='#8c7495';c.fillText('PTCI PILOT · 파일럿 채점 기준',450,1216);canvas.toBlob(blob=>{let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=`FOODING_CLUB_${r.code}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),500)},'image/png')}
 function roundRect(c,x,y,w,h,r){if(w<0)w=0;c.beginPath();if(typeof c.roundRect==='function'){c.roundRect(x,y,w,h,r)}else{r=Math.min(r,h/2,w/2);c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y)}}function wrapText(c,text,x,y,maxWidth,lineHeight){let line='';for(let ch of text){let next=line+ch;if(c.measureText(next).width>maxWidth){c.fillText(line,x,y);y+=lineHeight;line=ch}else line=next}c.fillText(line,x,y)}
-function reset(target='intro'){state.answers=Array(QUESTIONS.length).fill(null);state.page=0;state.result=null;state.actualResult=null;state.completed=false;state.started=Date.now();safeRemove(key);saveDraft();applyTheme(['','','','#9060bc','#ead4f6','#fff0ef']);show(target)}
+function reset(target='intro'){state.answers=Array(QUESTIONS.length).fill(null);state.demographics={gender:'',age:'',region:''};state.page=0;state.result=null;state.actualResult=null;state.completed=false;state.started=Date.now();safeRemove(key);saveDraft();applyTheme(['','','','#9060bc','#ead4f6','#fff0ef']);show(target)}
 $('startBtn').onclick=()=>{if(!state.started)state.started=Date.now();saveDraft();show('test')};$('prevBtn').onclick=()=>{if(state.completed){state.completed=false;state.result=null;state.actualResult=null;saveDraft();show('test')}else if(state.page>0){state.page--;saveDraft();show('test')}};$('nextBtn').onclick=advance;$('navReset').onclick=()=>{reset('test');renderQuestions();};$('downloadCsv').onclick=()=>{if(window.PTCI_DEV_MODE)exportCSV()};$('kakaoShare').onclick=shareKakao;$('saveImage').onclick=saveResultCard;document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go==='intro'?'intro':b.dataset.go==='types'?'types':state.result?'result':'intro'));
 $('keyBtn').onclick=()=>{if(!window.PTCI_DEV_MODE)return;$('keyInput').value=safeGet('fooding_kakao_key')||'';$('keyModal').classList.add('open')};$('closeModal').onclick=()=>$('keyModal').classList.remove('open');$('keyModal').onclick=e=>{if(e.target===$('keyModal'))$('keyModal').classList.remove('open')};$('storeKey').onclick=()=>{safeSet('fooding_kakao_key',$('keyInput').value.trim());$('keyModal').classList.remove('open');alert('키를 브라우저에 저장했어요. 카카오 디벨로퍼스의 웹 도메인 등록도 확인해 주세요.')};$('removeKey').onclick=()=>{safeRemove('fooding_kakao_key');$('keyInput').value='';alert('설정을 초기화했어요.')};
 renderHomeRoster();loadDraft();const shared=new URLSearchParams(location.search).get('type');if(shared&&TYPES.some(t=>t[0]===shared)){let t=TYPES.find(t=>t[0]===shared);state.result={code:shared,profile:t,axes:[...shared].map((c,i)=>{let yes=AXES[i].left[0]===c;let mean=yes?3.7:2.3; return {mean,score:axisScore(mean),letter:c}}),preview:true};show('result')}else show('intro');
@@ -376,5 +395,5 @@ renderHomeRoster();loadDraft();const shared=new URLSearchParams(location.search)
   const method=document.getElementById('dashboardMethod');
   if(method)method.addEventListener('click',function(){const el=document.getElementById('scoringMethod');if(el){show('intro');el.scrollIntoView({behavior:'smooth',block:'start'});}});
 })();
-</script><script src="ptci-data.js?v=20261125-4"></script><script src="ptci-scoring.js?v=20261124-3"></script><script src="ptci-result.js?v=20261125-4"></script></body></html>
+</script><script src="ptci-data.js?v=20261125-4"></script><script src="ptci-scoring.js?v=20261124-3"></script><script src="ptci-result.js?v=20261214-0"></script></body></html>
 \n
