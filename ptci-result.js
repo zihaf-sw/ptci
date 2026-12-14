@@ -7,8 +7,24 @@
   const byCode = Object.fromEntries(data.types.map(type => [type.code, type]));
   const opposites = { C: 'F', F: 'C', L: 'M', M: 'L', T: 'S', S: 'T', B: 'G', G: 'B' };
   const fitLabels = ['유형 전체', '탐험', '조합', '식감', '향'];
+  const submittedFeedbackIds = new Set();
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function fitStorageKey(result) { return 'fooding_ptci_fit_v3_' + (result.responseId || 'unlinked'); }
+  const attemptStorageKey = 'fooding_ptci_attempt_v1';
+  function rememberAttempt(context, result) {
+    try { localStorage.setItem(attemptStorageKey, JSON.stringify({ started: state.started, answers: result.answers.join(''), responseId: context.responseId, consentedAt: context.responsePayload.consented_at })); } catch (_) { /* Saving locally is optional. */ }
+  }
+  function restoreAttempt(result) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(attemptStorageKey));
+      if (saved?.started !== state.started || saved.answers !== result.answers.join('') || !/^[0-9a-f-]{36}$/i.test(saved.responseId) || !saved.consentedAt) return;
+      result.responseId = saved.responseId;
+      root.PTCI_PILOT_CONTEXT = {
+        consented: true, responseId: saved.responseId, status: 'saved', restored: true,
+        responsePayload: { id: saved.responseId, consent_version: root.PTCI_PERSISTENCE?.consentVersion || 'ptci-pilot-2026-12-v1', consented_at: saved.consentedAt, started_at: new Date(state.started).toISOString(), answers: [...result.answers], result_code: result.code, axis_means: result.axes.map(axis => Number(axis.mean.toFixed(4))), ...pilotBasics() }
+      };
+    } catch (_) { /* An older draft can still show its result. */ }
+  }
 
   // Use four consistent color families based on exploration × combination.
   const typePalettes = {
@@ -74,6 +90,13 @@
     } catch (_) { return { scores: Array(5).fill(null), demographics: {} }; }
   }
   function loadFit(result) { return loadFitData(result).scores; }
+  function feedbackSubmitted(result) { return Boolean(result && !result.preview && (submittedFeedbackIds.has(fitStorageKey(result)) || loadFitData(result).feedbackSubmitted === true)); }
+  function markFeedbackSubmitted(result) {
+    submittedFeedbackIds.add(fitStorageKey(result));
+    const saved = loadFitData(result);
+    saved.feedbackSubmitted = true;
+    try { localStorage.setItem(fitStorageKey(result), JSON.stringify(saved)); } catch (_) { /* The current page still retains the submitted state. */ }
+  }
   function saveFit(result, scores, demographics = loadFitData(result).demographics) {
     try { localStorage.setItem(fitStorageKey(result), JSON.stringify({ answers: result.answers.join(''), scores, demographics, feedbackSubmitted: loadFitData(result).feedbackSubmitted === true })); } catch (_) { /* Optional local feedback. */ }
   }
@@ -90,10 +113,10 @@
     const scores = saved.scores;
     const context = root.PTCI_PILOT_CONTEXT;
     const statusText = { saving: '검사 응답을 서버에 저장하고 있습니다…', saved: '검사 응답이 서버에 저장되었습니다.', failed: '검사 응답 저장에 실패했습니다. 인터넷 연결을 확인하고 다시 검사해 주세요.', 'not-consented': '분석 저장에 동의하지 않아 서버에는 저장되지 않았습니다.' }[context?.status] || '검사 응답은 분석 참여에 동의한 경우에만 서버에 저장됩니다.';
-    const feedbackDone = saved.feedbackSubmitted === true;
+    const feedbackDone = feedbackSubmitted(result);
     const consentAtSubmit = !context?.consented;
     const submitDisabled = feedbackDone || (!consentAtSubmit && context?.status !== 'saved');
-    return `<section class="r-panel"><h2>결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 잘 맞는지 평가해 주세요. 0부에서 입력한 기본 정보와 만족도는 같은 검사 응답 ID에 연결됩니다.</p><p class="r-data-status" id="rDataStatus" aria-live="polite">${statusText}</p><button type="button" class="r-roster-back" id="rRetryResponse" hidden>검사 응답 다시 전송</button>${consentAtSubmit ? '<label class="r-feedback-consent"><input id="rFeedbackConsent" type="checkbox"><span>파일럿 분석을 위해 0부 기본 정보·검사 응답·만족도를 서버에 저장하는 데 동의합니다.</span></label>' : ''}${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}">${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rSubmitFeedback" ${submitDisabled ? 'disabled' : ''}>${feedbackDone ? '만족도 제출 완료' : '만족도 제출'}</button></section>`;
+    return `<section class="r-panel" id="rFeedbackPanel"><h2 tabindex="-1">결과 만족도 조사</h2><p class="r-sub">결과가 얼마나 잘 맞는지 평가해 주세요. 0부에서 입력한 기본 정보와 만족도는 같은 검사 응답 ID에 연결됩니다.</p><p class="r-data-status" id="rDataStatus" aria-live="polite">${statusText}</p><button type="button" class="r-roster-back" id="rRetryResponse" hidden>검사 응답 다시 전송</button>${consentAtSubmit ? '<label class="r-feedback-consent"><input id="rFeedbackConsent" type="checkbox"><span>파일럿 분석을 위해 0부 기본 정보·검사 응답·만족도를 서버에 저장하는 데 동의합니다.</span></label>' : ''}${fitLabels.map((label, index) => `<div class="r-fit-row"><b>${label}</b><span>이 설명이 나와 잘 맞나요?</span><div class="r-fit-scale" role="group" aria-label="${label} 체감 일치도">${[1,2,3,4,5].map(value => `<button type="button" data-fit="${index}" data-value="${value}" aria-pressed="${scores[index] === value}" ${feedbackDone ? 'disabled' : ''}>${value}</button>`).join('')}</div></div>`).join('')}<button type="button" class="r-roster-back" id="rSubmitFeedback" ${submitDisabled ? 'disabled' : ''}>${feedbackDone ? '만족도 제출 완료' : '만족도 제출'}</button></section>`;
   }
   function reportBlocks(view, type) {
     const blocks = [];
@@ -137,6 +160,7 @@
 
   function bindReportForm(view, type) {
     const form = view.querySelector('.r-report-form');
+    if (!form) return;
     const field = form.elements.report;
     // A native HTTPS GET also works with mobile download managers that restart a
     // download outside the webview. Keep the report out of the URL and expire it.
@@ -156,6 +180,7 @@
     prepare();
     view.querySelectorAll('[data-fit]').forEach(button => button.addEventListener('click', prepare));
     form.addEventListener('submit', event => {
+      if (!requireFeedbackForDownload(state.result, view)) { event.preventDefault(); return; }
       field.value = JSON.stringify(reportBlocks(view, type));
       view.querySelector('.r-report-help').hidden = false;
       if (location.protocol === 'file:') {
@@ -174,10 +199,23 @@
       location.assign(url);
     });
     view.querySelector('.r-retry-report')?.addEventListener('click', () => {
+      if (!requireFeedbackForDownload(state.result, view)) return;
       field.value = JSON.stringify(reportBlocks(view, type));
       form.submit();
     });
-    view.querySelector('.r-print-report').addEventListener('click', () => printResult(view, type));
+    view.querySelector('.r-print-report').addEventListener('click', () => {
+      if (requireFeedbackForDownload(state.result, view)) printResult(view, type);
+    });
+  }
+
+  function requireFeedbackForDownload(result, view) {
+    if (feedbackSubmitted(result)) return true;
+    const message = view.querySelector('#rDownloadStatus');
+    if (message) message.textContent = '결과 만족도 5개 항목을 제출하면 카드와 PDF를 저장할 수 있습니다.';
+    const panel = view.querySelector('#rFeedbackPanel');
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    panel?.querySelector('h2')?.focus({ preventScroll: true });
+    return false;
   }
 
   function printResult(view, type) {
@@ -214,11 +252,9 @@
     const localFile = location.protocol === 'file:';
     const cardId = preview ? type.code : [type.code, ...result.axes.map(axis => axis.percent), ...result.axes.map(axis => axis.mean.toFixed(2))].join('-');
     const cardUrl = `/cards/${cardId}.png`;
-    const saveControl = localFile
-      ? '<button type="button" class="r-action primary" id="rSaveCard">결과 카드 저장</button>'
-      : `<a class="r-action primary" id="rSaveCard" href="${cardUrl}" download="PTCI_${type.code}.png">결과 카드 저장</a>`;
+    const saveControl = preview ? '' : '<button type="button" class="r-action primary" id="rSaveCard">결과 카드 저장</button>';
     const palette = typePalette(type);
-    resultView.innerHTML = `<div class="ptci-result" style="--type-accent:${palette.accent};--type-light:${palette.light};--type-wash:${palette.wash}"><section class="r-hero"><div><div class="r-eyebrow">${preview ? '16유형 안내 · 대표 예시' : '나의 유형 결과 · 65문항 응답 기준'}</div><div class="r-code-row"><span class="r-code">${type.code}</span><h1>${escapeHtml(type.name)}</h1>${type.underReview ? '<span class="r-review">이름 검토 중</span>' : ''}</div><p class="r-tagline"><b>한 줄 정의</b>${escapeHtml(type.tagline)}</p><div class="r-summary">${escapeHtml(intro)}</div></div><img src="${type.characterSrc}" alt="${escapeHtml(type.name)} 캐릭터"></section>${preview ? '<div class="r-notice">유형 설명을 미리 보는 화면입니다. 퍼센트와 나만의 설명은 65문항에 응답한 뒤 계산됩니다.</div>' : ''}${result.notice ? `<div class="r-notice">${escapeHtml(result.notice)}</div>` : ''}${preview ? '' : `<section class="r-panel"><h2>나의 미식 성향 분석</h2><p class="r-sub">글자는 방향, 퍼센트는 기준점에서 기운 정도입니다. 유형에 맞을 확률은 아닙니다. 가장 높은 축이 다음 축보다 10%포인트 이상 높을 때만 대표 축으로 표시합니다.</p>${result.axes.map(axisRow).join('')}</section>${keywordPanel(result)}${descriptionPanel(result)}`}<section class="r-panel"><h2>유형 해석</h2><div class="r-interpret"><div class="r-tabs" role="tablist" aria-label="유형 해석"><button type="button" class="r-tab" role="tab" aria-selected="true" data-tab="person">이런 사람이야</button><button type="button" class="r-tab" role="tab" aria-selected="false" data-tab="front">메뉴 앞에서</button></div><div class="r-interpret-body" role="tabpanel">${escapeHtml(type.person)}</div></div></section>${foodPanel(type)}${otherPanel(result,type)}${preview ? '' : fitPanel(result)}<div class="r-actions">${saveControl}<form class="r-report-form" method="post" action="/reports/PTCI_${type.code}.pdf"><input type="hidden" name="report"><button class="r-action" type="submit">전체 결과 PDF 저장</button></form><button type="button" class="r-action" id="rShare">공유하기</button><button type="button" class="r-action" id="rAllTypes">다른 유형 보기</button></div>${localFile ? '' : `<p id="rSaveHelp" hidden>다운로드가 막히면 <a href="${cardUrl}?view=1" target="_blank" rel="noopener">카드 이미지 열기</a>를 누른 뒤 이미지를 길게 눌러 저장하세요.</p>`}<p class="r-report-help" hidden>${localFile ? '' : '<button type="button" class="r-retry-report">PDF 다시 받기</button> · '}<button type="button" class="r-print-report">전체 결과 인쇄</button></p><div class="r-footer">${localFile ? '' : 'PDF 저장을 누르면 이 화면의 설명을 서버에서 파일로 변환합니다.<br>'}<button type="button" class="r-admin-export" id="rAdminExport">관리자 데이터 엑셀</button><br>FOODING CLUB · PTCI RESULT</div><dialog class="r-admin-dialog" id="rAdminDialog" aria-labelledby="rAdminTitle"><button type="button" class="r-admin-close" id="rAdminClose" aria-label="닫기">×</button><h2 id="rAdminTitle">관리자 데이터 엑셀</h2><p>관리자 비밀번호를 입력하면 응답 데이터를 Excel 파일로 내려받습니다.</p><form id="rAdminForm"><label for="rAdminPassword">관리자 비밀번호</label><input id="rAdminPassword" type="password" autocomplete="off" maxlength="256" required><p class="r-admin-status" id="rAdminStatus" aria-live="polite"></p><button type="submit" class="r-action primary">엑셀 다운로드</button></form></dialog></div>`;
+    resultView.innerHTML = `<div class="ptci-result" style="--type-accent:${palette.accent};--type-light:${palette.light};--type-wash:${palette.wash}"><section class="r-hero"><div><div class="r-eyebrow">${preview ? '16유형 안내 · 대표 예시' : '나의 유형 결과 · 65문항 응답 기준'}</div><div class="r-code-row"><span class="r-code">${type.code}</span><h1>${escapeHtml(type.name)}</h1>${type.underReview ? '<span class="r-review">이름 검토 중</span>' : ''}</div><p class="r-tagline"><b>한 줄 정의</b>${escapeHtml(type.tagline)}</p><div class="r-summary">${escapeHtml(intro)}</div></div><img src="${type.characterSrc}" alt="${escapeHtml(type.name)} 캐릭터"></section>${preview ? '<div class="r-notice">유형 설명을 미리 보는 화면입니다. 퍼센트와 나만의 설명은 65문항에 응답한 뒤 계산됩니다.</div>' : ''}${result.notice ? `<div class="r-notice">${escapeHtml(result.notice)}</div>` : ''}${preview ? '' : `<section class="r-panel"><h2>나의 미식 성향 분석</h2><p class="r-sub">글자는 방향, 퍼센트는 기준점에서 기운 정도입니다. 유형에 맞을 확률은 아닙니다. 가장 높은 축이 다음 축보다 10%포인트 이상 높을 때만 대표 축으로 표시합니다.</p>${result.axes.map(axisRow).join('')}</section>${keywordPanel(result)}${descriptionPanel(result)}`}<section class="r-panel"><h2>유형 해석</h2><div class="r-interpret"><div class="r-tabs" role="tablist" aria-label="유형 해석"><button type="button" class="r-tab" role="tab" aria-selected="true" data-tab="person">이런 사람이야</button><button type="button" class="r-tab" role="tab" aria-selected="false" data-tab="front">메뉴 앞에서</button></div><div class="r-interpret-body" role="tabpanel">${escapeHtml(type.person)}</div></div></section>${foodPanel(type)}${otherPanel(result,type)}${preview ? '' : fitPanel(result)}<div class="r-actions">${saveControl}${preview ? '' : `<form class="r-report-form" method="post" action="/reports/PTCI_${type.code}.pdf"><input type="hidden" name="report"><button class="r-action" type="submit">전체 결과 PDF 저장</button></form>`}<button type="button" class="r-action" id="rShare">공유하기</button><button type="button" class="r-action" id="rAllTypes">다른 유형 보기</button></div>${preview ? '' : `<p class="r-download-status" id="rDownloadStatus" aria-live="polite">${feedbackSubmitted(result) ? '만족도 제출 완료 · 카드와 PDF를 저장할 수 있습니다.' : '결과 만족도 5개 항목을 제출하면 카드와 PDF를 저장할 수 있습니다.'}</p>`}${localFile || preview ? '' : `<p id="rSaveHelp" hidden>다운로드가 막히면 <a href="${cardUrl}?view=1" target="_blank" rel="noopener">카드 이미지 열기</a>를 누른 뒤 이미지를 길게 눌러 저장하세요.</p>`}${preview ? '' : `<p class="r-report-help" hidden>${localFile ? '' : '<button type="button" class="r-retry-report">PDF 다시 받기</button> · '}<button type="button" class="r-print-report">전체 결과 인쇄</button></p>`}<div class="r-footer">${localFile ? '' : 'PDF 저장을 누르면 이 화면의 설명을 서버에서 파일로 변환합니다.<br>'}<button type="button" class="r-admin-export" id="rAdminExport">관리자 데이터 엑셀</button><br>FOODING CLUB · PTCI RESULT</div><dialog class="r-admin-dialog" id="rAdminDialog" aria-labelledby="rAdminTitle"><button type="button" class="r-admin-close" id="rAdminClose" aria-label="닫기">×</button><h2 id="rAdminTitle">관리자 데이터 엑셀</h2><p>관리자 비밀번호를 입력하면 응답 데이터를 Excel 파일로 내려받습니다.</p><form id="rAdminForm"><label for="rAdminPassword">관리자 비밀번호</label><input id="rAdminPassword" type="password" autocomplete="off" maxlength="256" required><p class="r-admin-status" id="rAdminStatus" aria-live="polite"></p><button type="submit" class="r-action primary">엑셀 다운로드</button></form></dialog></div>`;
     document.title = `PTCI ${type.code} ${type.name} 결과`;
     resultView.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {
       resultView.querySelectorAll('[data-tab]').forEach(other => other.setAttribute('aria-selected', String(other === button)));
@@ -241,7 +277,7 @@
       if (retryButton) retryButton.hidden = status !== 'failed';
       const feedbackButton = resultView.querySelector('#rSubmitFeedback');
       const context = root.PTCI_PILOT_CONTEXT;
-      if (feedbackButton && context?.consented && !loadFitData(result).feedbackSubmitted) {
+      if (feedbackButton && context?.consented && !feedbackSubmitted(result)) {
         feedbackButton.disabled = status !== 'saved';
       }
     });
@@ -297,7 +333,7 @@
       button.disabled = true;
       button.textContent = '제출 중…';
       try {
-        if (context.status !== 'saved') {
+        if (context.status !== 'saved' || context.restored) {
           if (context.status === 'saving') throw new Error('응답 저장이 완료될 때까지 잠시 기다려 주세요.');
           resultView.querySelector('#rDataStatus').textContent = '검사 응답을 서버에 저장하고 있습니다…';
           try {
@@ -306,15 +342,17 @@
             if (error.status !== 409) throw error;
           }
           context.status = 'saved';
+          context.restored = false;
         }
         await root.PTCI_PERSISTENCE.saveFeedback({ response_id: context.responseId, fit_ratings: scores, ...values });
         saveFit(result, scores, values);
-        const saved = loadFitData(result);
-        saved.feedbackSubmitted = true;
-        try { localStorage.setItem(fitStorageKey(result), JSON.stringify(saved)); } catch (_) { /* Optional local feedback. */ }
+        markFeedbackSubmitted(result);
+        resultView.querySelector('#rDownloadStatus').textContent = '만족도 제출 완료 · 카드와 PDF를 저장할 수 있습니다.';
         button.textContent = '만족도 제출 완료';
       } catch (error) {
         if (error.status === 409) {
+          markFeedbackSubmitted(result);
+          resultView.querySelector('#rDownloadStatus').textContent = '만족도 제출 완료 · 카드와 PDF를 저장할 수 있습니다.';
           button.textContent = '만족도 제출 완료';
           resultView.querySelector('#rDataStatus').textContent = '이 응답의 만족도는 이미 제출되었습니다.';
         } else {
@@ -324,8 +362,15 @@
         }
       }
     });
-    resultView.querySelector('#rSaveCard').addEventListener('click', () => {
+    resultView.querySelector('#rSaveCard')?.addEventListener('click', () => {
+      if (!requireFeedbackForDownload(result, resultView)) return;
       if (localFile) return saveResultCard(result, type);
+      const link = document.createElement('a');
+      link.href = cardUrl;
+      link.download = `PTCI_${type.code}.png`;
+      document.body.append(link);
+      link.click();
+      link.remove();
       resultView.querySelector('#rSaveHelp').hidden = false;
     });
     bindReportForm(resultView, type);
@@ -478,7 +523,7 @@
     }
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';
-    stylesheet.href = 'ptci-result.css?v=20261214-1';
+    stylesheet.href = 'ptci-result.css?v=20261214-2';
     document.head.append(stylesheet);
     const persistenceScript = document.createElement('script');
     persistenceScript.src = 'ptci-persistence.js?v=20261211-1';
@@ -528,6 +573,7 @@
             }
           };
           root.PTCI_PILOT_CONTEXT = context;
+          rememberAttempt(context, result);
           renderPTCIResult();
           submitPilotResponse(context);
         }
@@ -555,7 +601,7 @@
   renderPTCIHomeRoster();
   if (state.completed && state.answers.every(answer => answer !== null)) {
     const restored = scoring.score(state.answers);
-    if (restored.valid) { state.result = restored; state.actualResult = restored; }
+    if (restored.valid) { restoreAttempt(restored); state.result = restored; state.actualResult = restored; }
   }
   const shared = new URLSearchParams(location.search).get('type');
   if (shared) { if (byCode[shared]) openPTCIType(shared); else show('intro'); }
