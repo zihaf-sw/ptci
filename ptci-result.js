@@ -474,17 +474,22 @@
   function setupPilotCollection() {
     const finePrint = document.querySelector('.landing-fine');
     if (finePrint && !document.getElementById('pilotDataConsent')) {
-      finePrint.insertAdjacentHTML('beforebegin', '<div class="pilot-consent"><label><input id="pilotDataConsent" type="checkbox"><span><b>응답 분석 참여에 동의합니다</b><br>동의하면 65문항 답변과 유형·축 점수를 호주 리전 Supabase 서버에 저장해 PTCI 파일럿을 분석합니다. 0부에서 입력한 성별·나이·지역과 결과 만족도 점수도 같은 응답 ID에 연결해 저장됩니다.</span></label><p>이름과 연락처는 수집하지 않습니다. 파일럿 검증·분석이 끝나면 데이터를 삭제합니다. 동의하지 않아도 검사와 결과 확인은 가능하며 서버에는 저장되지 않습니다.</p></div>');
+      finePrint.insertAdjacentHTML('beforebegin', '<div class="pilot-consent"><label><input id="pilotDataConsent" type="checkbox"><span><b>응답 분석 참여에 동의합니다</b><br>동의하면 65문항 답변과 유형·축 점수를 호주 리전 Supabase 서버에 저장해 PTCI 파일럿을 분석합니다. 0부에서 입력한 성별·나이·지역과 결과 만족도 점수도 같은 응답 ID에 연결해 저장됩니다.</span></label><p>이름과 연락처는 수집하지 않습니다. 파일럿 검증·분석이 끝나면 데이터를 삭제합니다. 파일럿 검사를 시작하려면 분석 참여에 동의해 주세요. 동의 전에는 검사 응답을 서버에 보내지 않습니다.</p></div>');
     }
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';
-    stylesheet.href = 'ptci-result.css?v=20261214-0';
+    stylesheet.href = 'ptci-result.css?v=20261214-1';
     document.head.append(stylesheet);
     const persistenceScript = document.createElement('script');
     persistenceScript.src = 'ptci-persistence.js?v=20261211-1';
     persistenceScript.async = false;
     document.head.append(persistenceScript);
 
+    const consentBox = document.getElementById('pilotDataConsent');
+    const entryButtons = ['startBtn', 'dashboardStart'].map(id => document.getElementById(id)).filter(Boolean);
+    const syncConsentGate = () => entryButtons.forEach(button => { button.disabled = !consentBox?.checked; });
+    consentBox?.addEventListener('change', syncConsentGate);
+    syncConsentGate();
     const startButton = document.getElementById('startBtn');
     if (startButton && typeof startButton.onclick === 'function') {
       const originalStart = startButton.onclick;
@@ -537,6 +542,7 @@
         root.PTCI_CONSENTED_AT = null;
         const checkbox = document.getElementById('pilotDataConsent');
         if (checkbox) checkbox.checked = false;
+        syncConsentGate();
         return originalReset.apply(this, args);
       };
     }

@@ -161,6 +161,7 @@ body:not(.ptci-dev) .two-col{grid-template-columns:1fr!important}
 /* Part 0: participant basics before the 65 questions. */
 .pilot-basics{padding:26px 30px}.pilot-basics .muted{margin:8px 0 22px}.pilot-basics-fields{display:grid;gap:20px;max-width:680px}.pilot-basics-fields label{display:grid;gap:9px;color:#64536e;font-size:17px;font-weight:800}.pilot-basics-fields input,.pilot-basics-fields select{width:100%;min-height:68px;padding:15px 20px;border:2px solid #eaddef;border-radius:20px;background:#fff;color:#39164f;font:700 20px 'Noto Sans KR',sans-serif}.pilot-basics-fields input::placeholder{color:#8a808c}.pilot-basics-fields input:focus,.pilot-basics-fields select:focus{outline:3px solid #d6b7e8;outline-offset:2px}
 @media(max-width:640px){.pilot-basics{padding:22px 18px}.pilot-basics-fields{gap:18px}.pilot-basics-fields label{font-size:16px}.pilot-basics-fields input,.pilot-basics-fields select{min-height:61px;font-size:18px}}
+.landing-buttons .btn:disabled,#dashboardStart:disabled{opacity:.55;cursor:not-allowed;box-shadow:none!important}
 </style><link rel="stylesheet" href="ptci-result.css?v=20261214-0"></head><body><div class="wrap"><header class="nav"><div class="brand">FOODING<br/>CLUB<small>PTCI · FOOD PERSONALITY</small></div><nav class="navlinks"><button data-go="intro">홈 · 검사 소개</button><button data-go="types">16유형 도감</button><button data-go="result">나의 결과</button></nav><button class="btn soft" id="navReset" style="font-size:12px;padding:10px 15px">다시 검사하기</button></header>
 <main id="introView">
 <section class="landing-hero">
@@ -235,7 +236,7 @@ let lastSaved=0;
 const $=id=>document.getElementById(id); function safeGet(k){try{return localStorage.getItem(k)}catch(e){return null}} function safeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}} function safeRemove(k){try{localStorage.removeItem(k)}catch(e){}} const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function saveDraft(){try{localStorage.setItem(key,JSON.stringify({answers:state.answers,demographics:state.demographics,page:state.page,started:state.started,completed:state.completed}));lastSaved=Date.now()}catch(e){/* Restricted storage: continue without persistence. */}}
 function loadDraft(){try{let o=JSON.parse(localStorage.getItem(key));if(o&&Array.isArray(o.answers)&&o.answers.length===QUESTIONS.length){state.answers=o.answers.map(n=>[1,2,3,4,5].includes(n)?n:null);state.demographics={gender:String(o.demographics?.gender||''),age:String(o.demographics?.age||''),region:String(o.demographics?.region||'')};state.page=o.demographics?Math.max(0,Math.min(SURVEY_PAGES.length-1,Number(o.page)||0)):0;state.started=o.started||Date.now();state.completed=!!o.completed&&state.answers.every(n=>n!==null)}}catch(e){}}
-function show(v){state.view=v;['intro','test','result','types'].forEach(k=>$(k+'View').classList.toggle('main-hidden',k!==v));try{window.scrollTo(0,0)}catch(e){};if(v==='test')renderQuestions();if(v==='types')renderRoster();if(v==='result'){if(!state.result){show('intro');return}renderResult()}}
+function show(v){if(v==='test'&&!window.PTCI_ANALYTICS_CONSENT){const consent=$('pilotDataConsent');if(!consent?.checked){if(state.view!=='intro')show('intro');consent?.focus();alert('파일럿 응답 분석에 동의해야 검사를 시작할 수 있습니다.');return}window.PTCI_ANALYTICS_CONSENT=true;window.PTCI_CONSENTED_AT=new Date().toISOString()}state.view=v;['intro','test','result','types'].forEach(k=>$(k+'View').classList.toggle('main-hidden',k!==v));try{window.scrollTo(0,0)}catch(e){};if(v==='test')renderQuestions();if(v==='types')renderRoster();if(v==='result'){if(!state.result){show('intro');return}renderResult()}}
 function renderQuestions(){
  const page=SURVEY_PAGES[state.page],{begin,end,part}=page;
  const done=state.answers.filter(x=>x!==null).length;
@@ -395,5 +396,5 @@ renderHomeRoster();loadDraft();const shared=new URLSearchParams(location.search)
   const method=document.getElementById('dashboardMethod');
   if(method)method.addEventListener('click',function(){const el=document.getElementById('scoringMethod');if(el){show('intro');el.scrollIntoView({behavior:'smooth',block:'start'});}});
 })();
-</script><script src="ptci-data.js?v=20261125-4"></script><script src="ptci-scoring.js?v=20261124-3"></script><script src="ptci-result.js?v=20261214-0"></script></body></html>
+</script><script src="ptci-data.js?v=20261125-4"></script><script src="ptci-scoring.js?v=20261124-3"></script><script src="ptci-result.js?v=20261214-1"></script></body></html>
 \n
