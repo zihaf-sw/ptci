@@ -42,6 +42,8 @@ STYLES = {
 }
 FOOD_CAPTION = ParagraphStyle("food-caption", parent=STYLES["p"], fontSize=10, leading=14,
                               textColor=HexColor("#35123f"), spaceBefore=4, spaceAfter=1)
+FOOD_DESCRIPTION = ParagraphStyle("food-description", parent=STYLES["p"], fontSize=8.5,
+                                  leading=12, textColor=HexColor("#706375"), spaceAfter=2)
 
 
 def food_grid(foods, image_buffers):
@@ -59,25 +61,35 @@ def food_grid(foods, image_buffers):
             image.save(buffer, format="JPEG", quality=90)
         buffer.seek(0)
         image_buffers.append(buffer)
-        picture = ReportImage(buffer, width=212, height=212)
+        picture = ReportImage(buffer, width=210, height=210)
         caption = Paragraph(escape(food["name"]), FOOD_CAPTION)
-        tile = Table([[picture], [caption]], colWidths=[230])
+        description = Paragraph(escape(food.get("description", "")), FOOD_DESCRIPTION)
+        tile = Table([[picture], [caption], [description]], colWidths=[230])
         tile.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, -1), HexColor("#f8f0fb")),
             ("BOX", (0, 0), (-1, -1), 0.8, HexColor("#e9dcef")),
             ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
             ("TOPPADDING", (0, 0), (-1, 0), 8), ("BOTTOMPADDING", (0, 0), (-1, 0), 2),
-            ("TOPPADDING", (0, 1), (-1, 1), 3), ("BOTTOMPADDING", (0, 1), (-1, 1), 8),
+            ("TOPPADDING", (0, 1), (-1, 1), 3), ("BOTTOMPADDING", (0, 1), (-1, 1), 2),
+            ("TOPPADDING", (0, 2), (-1, 2), 2), ("BOTTOMPADDING", (0, 2), (-1, 2), 8),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ]))
         tiles.append(tile)
-    grid = Table([tiles[:2], tiles[2:]], colWidths=[250, 250], hAlign="LEFT")
-    grid.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-    ]))
-    return grid
+    rows = []
+    for index in range(0, len(tiles), 2):
+        pair = tiles[index:index + 2]
+        if len(pair) == 1:
+            pair.append("")
+        row = Table([pair], colWidths=[246, 246], hAlign="LEFT")
+        row.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+        ]))
+        rows.append(row)
+    return rows
 
 
 def make_pdf(code, blocks):
@@ -92,7 +104,7 @@ def make_pdf(code, blocks):
         story.append(Paragraph(escape(text), STYLES[kind]))
         if text == "유형별 메뉴 예시입니다. 실제 선호나 섭취 적합성을 보장하지는 않습니다.":
             story.append(Spacer(1, 4))
-            story.append(food_grid(profile["foods"], image_buffers))
+            story.extend(food_grid(profile["foods"], image_buffers))
             story.append(Spacer(1, 8))
 
     def decorate(canvas, document):

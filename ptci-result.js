@@ -55,7 +55,7 @@
       const backgroundSize = food.backgroundSize ?? (food.sheet ? '200% 200%' : 'cover');
       const photoStyle = `background-image:url('${food.src}');background-size:${backgroundSize};background-position:${food.position}`;
       return `<div class="r-food"><div class="r-food-photo" role="img" aria-label="${escapeHtml(food.name)} 사진" style="${photoStyle}"></div><div class="r-food-name">${escapeHtml(food.name)}</div>${food.description ? `<p class="r-food-description">${escapeHtml(food.description)}</p>` : ''}</div>`;
-    }).join('')}</div>${type.extraFoods?.length ? `<div class="r-food-extra"><h3>추천 메뉴 더 보기</h3>${type.extraFoods.map(food => `<p><strong>${escapeHtml(food.name)}</strong> · ${escapeHtml(food.description)}</p>`).join('')}</div>` : ''}</section>`;
+    }).join('')}</div></section>`;
   }
   function otherTypeCard(type, kind, note) {
     return `<button type="button" class="r-other" data-preview-code="${type.code}" style="--card-accent:${typeColor(type)}"><img src="${type.characterSrc}" alt=""><span><span class="kind">${kind} · ${type.code}</span><strong>${escapeHtml(type.name)}</strong><p>${escapeHtml(note)}</p></span></button>`;
